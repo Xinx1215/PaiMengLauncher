@@ -1,0 +1,332 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "content": {
+      "game": {
+        "id": "1Z8W5NHUQb",
+        "biz": "hk4e_cn"
+      },
+      "language": "zh-cn",
+      "banners": [
+        {
+          "id": "hcGQNWqdPe",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-1.png",
+            "link": "https://www.miyoushe.com/ys/article/80450386",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "ZhtIwkE7W3",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-2.png",
+            "link": "https://www.miyoushe.com/ys/article/80455439",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "rNd6QccVYP",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-3.png",
+            "link": "https://www.miyoushe.com/ys/article/80409123",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "bPyL3gUaZs",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-4.png",
+            "link": "https://www.miyoushe.com/ys/article/80247777",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "IhNLlXS4ce",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-5.png",
+            "link": "https://www.miyoushe.com/ys/article/80273188",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "AApgsl6DDE",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-6.png",
+            "link": "https://act.mihoyo.com/ys/event/community-content-collection/index.html?game_biz=hk4e_cn&mhy_presentation_style=fullscreen&mhy_auth_required=true&utm_source=bbs&utm_medium=mys&utm_campaign=launcher#/home",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        },
+        {
+          "id": "zTYwWsuidg",
+          "image": {
+            "url": "ms-appx:///Assets/Official/banner-7.png",
+            "link": "https://act.mihoyo.com/ys/event/doujin-collection/index.html?game_biz=hk4e_cn&mhy_presentation_style=fullscreen&utm_source=game&utm_medium=ys&utm_campaign=launcher",
+            "login_state_in_link": false
+          },
+          "i18n_identifier": ""
+        }
+      ],
+      "posts": [
+        {
+          "id": "h3Bof921nl",
+          "type": "POST_TYPE_ACTIVITY",
+          "title": "7.3版本第一期话题活动开启~",
+          "link": "https://www.miyoushe.com/ys/article/80299020",
+          "date": "12/16",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "axTye3A2pA",
+          "type": "POST_TYPE_ACTIVITY",
+          "title": "「她所眷爱的世界」7.3版本攻略征集活动开启！",
+          "link": "https://www.miyoushe.com/ys/article/80299018",
+          "date": "12/16",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "c0usxujQeK",
+          "type": "POST_TYPE_ACTIVITY",
+          "title": "「霜冕昭苏」安娜丝塔夏绘画征集活动开启！",
+          "link": "https://www.miyoushe.com/ys/article/80089018",
+          "date": "12/08",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "qiq2mR1nN6",
+          "type": "POST_TYPE_ACTIVITY",
+          "title": "12月生日会话题活动开启！",
+          "link": "https://www.miyoushe.com/ys/article/79878891",
+          "date": "12/01",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "Cyne3onCsH",
+          "type": "POST_TYPE_ANNOUNCE",
+          "title": "「极夜初晓时」祈愿：「霜冕昭苏·安娜丝塔夏(冰)」概率UP！",
+          "link": "https://www.miyoushe.com/ys/article/80247770",
+          "date": "12/16",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "65unD863mh",
+          "type": "POST_TYPE_ANNOUNCE",
+          "title": "「奉星执仪」祈愿：「冬宫侍影·达妮卡(雷)」概率UP！",
+          "link": "https://www.miyoushe.com/ys/article/80247769",
+          "date": "12/16",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "By6Quzmp4i",
+          "type": "POST_TYPE_ANNOUNCE",
+          "title": "「米哈游启动器」常见问题说明",
+          "link": "https://www.miyoushe.com/ys/article/53085953",
+          "date": "05/22",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "yjgZWuVZku",
+          "type": "POST_TYPE_INFO",
+          "title": "寻闲方寸，忘忧橘中",
+          "link": "https://www.miyoushe.com/ys/article/80455439",
+          "date": "12/22",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "K71cwrLyOU",
+          "type": "POST_TYPE_INFO",
+          "title": "浪迹浮尘里，步天为我歌",
+          "link": "https://www.miyoushe.com/ys/article/80450386",
+          "date": "12/22",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        },
+        {
+          "id": "huBDKmN1nC",
+          "type": "POST_TYPE_INFO",
+          "title": "「这份爱，果然从一开始就属于我。」——冰之女皇的拾忆",
+          "link": "https://www.miyoushe.com/ys/article/80409123",
+          "date": "12/20",
+          "login_state_in_link": false,
+          "i18n_identifier": ""
+        }
+      ],
+      "social_media_list": [
+        {
+          "id": "6FmX5hah9H",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/04/19/560adab8e2da3a9966c82b539cdce1f0_7593434386602012811.png",
+            "hover_url": "",
+            "link": "https://www.miyoushe.com/ys/",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/8785a969e1a7359b80bd668e99f7e0ba_3674861412814283485.png",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "扫码下载官方社区",
+          "links": [
+            {
+              "title": "访问米游社网页",
+              "link": "https://www.miyoushe.com/ys/",
+              "login_state_in_link": false
+            },
+            {
+              "title": "充值中心",
+              "link": "https://webstatic.mihoyo.com/payment/yuanshen/index.html?utm_source=launcher",
+              "login_state_in_link": false
+            }
+          ],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        },
+        {
+          "id": "MyCaPFYsXp",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/40993b8825b01fa25d7bb14852ed410d_8799046903002294283.png",
+            "hover_url": "",
+            "link": "",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/34a64b4db6467f859d2e2e29c52d5819_3115519802770745606.png",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "扫码关注微信公众号",
+          "links": [],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        },
+        {
+          "id": "x70gL55g0z",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/86e084807431bf78e1bcadeecf961d2a_2318821429751320844.png",
+            "hover_url": "",
+            "link": "https://weibo.com/u/6593199887",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/10d1b64ecf4b8c991f8d00765a834d96_8089893212123535499.png",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "扫码关注官方微博",
+          "links": [
+            {
+              "title": "访问官方微博",
+              "link": "https://weibo.com/u/6593199887",
+              "login_state_in_link": false
+            }
+          ],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        },
+        {
+          "id": "IzDinzAGOS",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/09864bfb617fe0b2130e48a747098617_5498841400062938865.png",
+            "hover_url": "",
+            "link": "",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "",
+          "links": [
+            {
+              "title": "加入官方QQ群",
+              "link": "https://sdk.mihoyo.com/hyp/qq/ys/index.html?game_id=1Z8W5NHUQb",
+              "login_state_in_link": false
+            }
+          ],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        },
+        {
+          "id": "JoNVfRmQec",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/04/19/16b5e032f9c748cafaa8c114b01783f8_7791055130680728327.png",
+            "hover_url": "",
+            "link": "https://act.mihoyo.com/ys/app/interactive-map/index.html?bbs_presentation_style=no_header&lang=zh-cn&utm_source=game&utm_medium=ys&utm_campaign=side&_markerFps=24#/map/2?shown_types=",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/661d2c6cf89c01036cc50de855fa919a_7734200649418869695.png",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "扫码使用移动端大地图",
+          "links": [
+            {
+              "title": "访问大地图工具",
+              "link": "https://act.mihoyo.com/ys/app/interactive-map/index.html?bbs_presentation_style=no_header&lang=zh-cn&utm_source=game&utm_medium=ys&utm_campaign=side&_markerFps=24#/map/2",
+              "login_state_in_link": false
+            }
+          ],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        },
+        {
+          "id": "FBvgW4Ii1C",
+          "icon": {
+            "url": "https://launcher-webstatic.mihoyo.com/launcher-public/2024/05/10/4c1e14292b9d104151322eac0e777779_4952737868610847333.png",
+            "hover_url": "",
+            "link": "",
+            "login_state_in_link": false,
+            "md5": "",
+            "size": 0
+          },
+          "qr_image": {
+            "url": "",
+            "link": "",
+            "login_state_in_link": false
+          },
+          "qr_desc": "",
+          "links": [
+            {
+              "title": "常见FAQ合集",
+              "link": "https://www.miyoushe.com/ys/article/39655595",
+              "login_state_in_link": false
+            },
+            {
+              "title": "「米哈游启动器」常见问题说明",
+              "link": "https://www.miyoushe.com/ys/article/53085953",
+              "login_state_in_link": false
+            }
+          ],
+          "enable_red_dot": false,
+          "red_dot_content": ""
+        }
+      ]
+    }
+  }
+}

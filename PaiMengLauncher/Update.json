@@ -1,0 +1,6 @@
+{
+  "Version": "@LauncherVersion@",
+  "updateInfoUrl": "http://127.0.0.1:9/offline",
+  "PreReleaseVersion": "",
+  "PreReleaseUpdateInfoUrl": "http://127.0.0.1:9/offline"
+}

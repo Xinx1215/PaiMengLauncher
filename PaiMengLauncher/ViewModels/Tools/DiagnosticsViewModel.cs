@@ -1,0 +1,43 @@
+/*
+Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
+Licensed under the MIT License.
+*/
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PaiMengLauncher.Helpers;
+using PaiMengLauncher.Models;
+using PaiMengLauncher.Services;
+
+namespace PaiMengLauncher.ViewModels;
+
+public partial class DiagnosticsViewModel : ObservableObject
+{
+    [ObservableProperty] private SystemDiagnosticsInfo _info = new();
+
+    [ObservableProperty] private bool _isLoading = true;
+
+    public async void InitializeAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var service = new SystemDiagnosticsService();
+            Info = await service.GetSystemInfoAsync();
+        }
+        catch
+        {
+            Info.Suggestion = "Diagnostics_InitServiceFailed".GetLocalized();
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseWindow(object window)
+    {
+        (window as Microsoft.UI.Xaml.Window)?.Close();
+    }
+}

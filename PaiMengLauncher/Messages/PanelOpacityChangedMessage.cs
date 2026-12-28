@@ -1,0 +1,16 @@
+﻿/*
+Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
+Licensed under the MIT License.
+*/
+
+using CommunityToolkit.Mvvm.Messaging.Messages;
+
+namespace PaiMengLauncher.Messages
+{
+    public class PanelOpacityChangedMessage : ValueChangedMessage<double>
+    {
+        public PanelOpacityChangedMessage(double value) : base(value)
+        {
+        }
+    }
+}
