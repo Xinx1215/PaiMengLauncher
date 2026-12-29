@@ -318,11 +318,8 @@
                                 <MenuFlyoutItem Text="{helpers:Loc Key=Cutscene_CatalogImport}" Click="OnImportCatalogClick" />
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Text="{helpers:Loc Key=Cutscene_VoicePacks}" Click="OnVoicePacksClick" />
-                                <MenuFlyoutItem x:Name="LockCleanedItem" Text="{helpers:Loc Key=Cutscene_LockCleaned}"
-                                                Click="OnLockCleanedClick" />
-                                <MenuFlyoutItem x:Name="UnlockCleanedItem" Text="{helpers:Loc Key=Cutscene_UnlockCleaned}"
-                                                Click="OnUnlockCleanedClick" />
-                                <MenuFlyoutItem Text="{helpers:Loc Key=Cutscene_BypassCheck}" Click="OnPersistentBypassClick" />
+                                <MenuFlyoutItem x:Name="RestoreCleanedBackupItem" Text="{helpers:Loc Key=Cutscene_RestoreBackupMenu}"
+                                                Click="OnRestoreCleanedBackupClick" />
                                 <MenuFlyoutSeparator x:Name="MediaToolsSeparator" Visibility="Collapsed" />
                                 <MenuFlyoutItem x:Name="AutoSetupToolsItem" Text="{helpers:Loc Key=Cutscene_AutoSetupTools}"
                                                 Click="OnAutoSetupToolsClick" Visibility="Collapsed" />
@@ -798,13 +795,6 @@
                                        Foreground="{ThemeResource SystemFillColorSuccessBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
-                        <Rectangle Style="{StaticResource VerticalDividerStyle}" Margin="0,4" />
-                        <CheckBox x:Name="StubLockProtectionCheck"
-                                  Content="{helpers:Loc Key=Cutscene_StubLockOption}"
-                                  IsChecked="True"
-                                  MinWidth="0"
-                                  VerticalAlignment="Center"
-                                  ToolTipService.ToolTip="{helpers:Loc Key=Cutscene_StubLockOptionHint}" />
                     </StackPanel>
                     <Button x:Name="ApplyButton"
                             Grid.Column="1"

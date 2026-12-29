@@ -13521,4 +13521,18 @@ UIGF v4.x/3.0/2.x</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Проверка обновлений…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Манифесты ресурсов недействительны или не согласованы. Изменения не внесены. Обновите список ресурсов и повторите попытку.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Нет доступной резервной копии очистки.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Отсутствует исходная запись манифеста для этого ресурса. Используйте «Восстановить последнюю резервную копию очистки».</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Согласование постоянных манифестов ресурсов…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Восстановление последней резервной копии очистки…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Выбранные ресурсы будут заменены пустыми заполнителями, а постоянные манифесты, ревизии и базовые хеши обновятся вместе. {0}, {1}. Эти ролики и реплики будут недоступны в игре до восстановления. Продолжить?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Восстановить последнюю резервную копию очистки</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Восстановить постоянные манифесты и маркеры ревизий из последней резервной копии очистки и удалить файлы, которые всё ещё являются пустыми заполнителями. Настоящие ресурсы, загруженные позже, останутся. Продолжить?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Резервная копия перед последней очисткой восстановлена ({0} ресурсов).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Очищено · Пустой заполнитель</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>Соединение для загрузки прервано. Прогресс для возобновления сохранён; проверьте подключение и повторите попытку.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Загрузка долго не получала данные. Прогресс для возобновления сохранён; проверьте подключение и повторите попытку.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Проверка установщика не пройдена, повреждённая загрузка удалена. Повторите попытку.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Не удалось сохранить установщик. Проверьте права на папку загрузок и свободное место, затем повторите попытку.</value></data>
 </root>

@@ -13521,4 +13521,18 @@ Zur Projektseite fortfahren?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Es wird nach Updates gesucht…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Die Ressourcenmanifeste sind ungültig oder widersprüchlich. Es wurden keine Änderungen vorgenommen. Aktualisiere die Ressourcenliste und versuche es erneut.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Keine Sicherung der Bereinigung verfügbar.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Der ursprüngliche Manifesteintrag dieser Ressource fehlt. Verwende stattdessen „Letzte Bereinigungssicherung wiederherstellen“.</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Persistente Ressourcenmanifeste werden abgeglichen…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Letzte Bereinigungssicherung wird wiederhergestellt…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Die ausgewählten Ressourcen werden durch Null-Byte-Platzhalter ersetzt; persistente Manifeste, Revisionen und Basishashes werden gemeinsam aktualisiert. {0}, {1}. Diese Zwischensequenzen und Sprachzeilen sind im Spiel bis zur Wiederherstellung nicht verfügbar. Fortfahren?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Letzte Bereinigungssicherung wiederherstellen</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Persistente Manifeste und Revisionsmarker aus der letzten Bereinigungssicherung wiederherstellen und Dateien entfernen, die noch Null-Byte-Platzhalter sind. Danach heruntergeladene echte Ressourcen bleiben erhalten. Fortfahren?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Sicherung vor der letzten Bereinigung wiederhergestellt ({0} Ressourcen).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Bereinigt · 0-Byte-Platzhalter</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>Die Downloadverbindung wurde unterbrochen. Der fortsetzbare Fortschritt bleibt erhalten. Prüfe deine Verbindung und versuche es erneut.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Der Download erhielt längere Zeit keine Daten. Der fortsetzbare Fortschritt bleibt erhalten. Prüfe deine Verbindung und versuche es erneut.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Die Installationsdatei konnte nicht überprüft werden; der beschädigte Download wurde verworfen. Bitte versuche es erneut.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Die Installationsdatei konnte nicht gespeichert werden. Prüfe Ordnerberechtigungen und Speicherplatz und versuche es erneut.</value></data>
 </root>

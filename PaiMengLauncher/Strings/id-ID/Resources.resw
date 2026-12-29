@@ -13519,4 +13519,18 @@ Lanjutkan ke halaman proyek?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Memeriksa pembaruan…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Manifes sumber daya tidak valid atau tidak konsisten. Tidak ada perubahan yang dilakukan. Segarkan daftar sumber daya lalu coba lagi.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Tidak ada cadangan pembersihan yang tersedia.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Entri manifes asli untuk sumber daya ini tidak ada. Gunakan "Pulihkan cadangan pembersihan terakhir".</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Menyelaraskan manifes sumber daya persisten…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Memulihkan cadangan pembersihan terakhir…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Sumber daya yang dipilih akan diganti dengan placeholder nol byte dan manifes persisten, revisi, serta hash dasar diperbarui bersamaan. {0}, {1}. Adegan dan suara ini tidak tersedia dalam game hingga dipulihkan. Lanjutkan?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Pulihkan cadangan pembersihan terakhir</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Pulihkan manifes persisten dan penanda revisi dari cadangan pembersihan terakhir, lalu hapus file yang masih berupa placeholder nol byte. Sumber daya asli yang diunduh setelahnya akan dipertahankan. Lanjutkan?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Cadangan sebelum pembersihan terakhir dipulihkan ({0} sumber daya).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Dibersihkan · Placeholder nol byte</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>Koneksi unduhan terputus. Kemajuan yang dapat dilanjutkan tetap disimpan; periksa koneksi lalu coba lagi.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Unduhan berhenti menerima data. Kemajuan yang dapat dilanjutkan tetap disimpan; periksa koneksi lalu coba lagi.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Verifikasi penginstal gagal dan unduhan yang rusak telah dihapus. Silakan coba lagi.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Penginstal tidak dapat disimpan. Periksa izin folder unduhan dan ruang disk kosong, lalu coba lagi.</value></data>
 </root>

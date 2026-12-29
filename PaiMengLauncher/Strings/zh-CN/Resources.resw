@@ -13999,9 +13999,7 @@ UIGF v4.x/3.0/2.x</value>
   <data name="Cutscene_QuestAudioItemTitle" xml:space="preserve">
     <value>任务语音</value>
   </data>
-  <data name="Cutscene_StubbedLocked" xml:space="preserve">
-    <value>已清理 · 空占位已锁定</value>
-  </data>
+  <data name="Cutscene_StubbedLocked" xml:space="preserve"><value>已清理 · 零字节占位</value></data>
   <data name="Cutscene_SharedChaptersBadge" xml:space="preserve">
     <value>跨 {0} 章节共用</value>
   </data>
@@ -14455,4 +14453,17 @@ UIGF v4.x/3.0/2.x</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>正在检查更新…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>资源清单内容无效或结构不一致，未执行更改。请刷新资源列表后重试。</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>没有找到可用的清理备份。</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>缺少该资源的原始清单记录，请使用“还原上次清理备份”。</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>正在对齐持久资源清单…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>正在还原上次清理备份…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>将把选中的资源改为零字节空内容占位，并同步更新持久清单、版本与基准哈希。{0}，{1}。游戏内这些剧情和语音将不可用，直到恢复；是否继续？</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>还原上次清理备份</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>将用上一次清理前的备份恢复持久清单和版本标记，并移除仍为空占位的文件。之后下载恢复过的真实资源会被保留，不会删除。是否继续？</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>已还原上次清理前的备份（{0} 项资源）。</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>下载连接中断，已保留可续传的进度。请检查网络后重试。</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>下载长时间没有收到数据，已保留可续传的进度。请检查网络后重试。</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>安装包校验失败，损坏的下载已丢弃。请重试。</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>无法保存安装包，请检查下载目录权限与磁盘空间后重试。</value></data>
 </root>

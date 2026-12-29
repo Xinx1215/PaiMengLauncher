@@ -13997,9 +13997,7 @@ Tiếp tục truy cập trang dự án?</value>
   <data name="Cutscene_QuestAudioItemTitle" xml:space="preserve">
     <value>Gói lồng tiếng nhiệm vụ</value>
   </data>
-  <data name="Cutscene_StubbedLocked" xml:space="preserve">
-    <value>Đã dọn · Đã khóa 0 byte</value>
-  </data>
+  <data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Đã dọn · Giữ chỗ rỗng 0 byte</value></data>
   <data name="Cutscene_SharedChaptersBadge" xml:space="preserve">
     <value>Dùng chung ở {0} chương</value>
   </data>
@@ -14452,4 +14450,17 @@ Tiếp tục truy cập trang dự án?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Đang kiểm tra bản cập nhật…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Manifest tài nguyên không hợp lệ hoặc không nhất quán. Không có thay đổi nào được thực hiện. Hãy làm mới danh sách tài nguyên và thử lại.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Không có bản sao lưu dọn dẹp khả dụng.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Thiếu mục manifest gốc cho tài nguyên này. Hãy dùng “Khôi phục bản sao lưu dọn dẹp gần nhất”.</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Đang đồng bộ manifest tài nguyên lưu trữ…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Đang khôi phục bản sao lưu dọn dẹp gần nhất…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Tài nguyên đã chọn sẽ được thay bằng giữ chỗ rỗng 0 byte, đồng thời cập nhật manifest lưu trữ, phiên bản và hash gốc. {0}, {1}. Các đoạn phim và thoại này sẽ không khả dụng trong trò chơi cho đến khi được khôi phục. Tiếp tục?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Khôi phục bản sao lưu dọn dẹp gần nhất</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Khôi phục manifest lưu trữ và dấu phiên bản từ bản sao lưu dọn dẹp gần nhất, đồng thời xóa các tệp vẫn là giữ chỗ rỗng 0 byte. Tài nguyên thật được tải lại sau đó sẽ được giữ nguyên. Tiếp tục?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Đã khôi phục bản sao lưu trước lần dọn dẹp gần nhất ({0} tài nguyên).</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>Kết nối tải xuống bị gián đoạn. Tiến độ có thể tiếp tục đã được giữ lại; hãy kiểm tra mạng và thử lại.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Tải xuống không nhận được dữ liệu trong thời gian dài. Tiến độ có thể tiếp tục đã được giữ lại; hãy kiểm tra mạng và thử lại.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Xác minh bộ cài thất bại và phần tải xuống bị lỗi đã bị xóa. Vui lòng thử lại.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Không thể lưu bộ cài. Hãy kiểm tra quyền thư mục tải xuống và dung lượng trống rồi thử lại.</value></data>
 </root>

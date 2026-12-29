@@ -19,9 +19,10 @@ public sealed class UpdateService : IUpdateService, IDisposable
 {
     private readonly HttpClient _apiClient;
     private readonly HttpClient _downloadClient;
+    private readonly HttpClient _directApiClient;
+    private readonly HttpClient _directDownloadClient;
     private readonly GithubReleaseClient _githubClient;
     private readonly IDevBuildDetectionService _devBuildDetectionService;
-    private GithubReleaseUpdate? _latestOffer;
 
     public UpdateService(ILocalSettingsService localSettingsService, IDevBuildDetectionService devBuildDetectionService)
     {
@@ -52,16 +53,45 @@ public sealed class UpdateService : IUpdateService, IDisposable
             Timeout = Timeout.InfiniteTimeSpan
         };
 
+        // A system proxy is preferred (it may be required for the user's network).
+        // Direct connections are a fallback for shared proxy rate limits and for
+        // proxies that drop long-running release downloads.
+        var directApiHandler = new SocketsHttpHandler
+        {
+            UseProxy = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            ConnectTimeout = TimeSpan.FromSeconds(8),
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate |
+                                     DecompressionMethods.Brotli
+        };
+        _directApiClient = new HttpClient(directApiHandler)
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+        var directDownloadHandler = new SocketsHttpHandler
+        {
+            UseProxy = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            ConnectTimeout = TimeSpan.FromSeconds(15),
+            AutomaticDecompression = DecompressionMethods.None
+        };
+        _directDownloadClient = new HttpClient(directDownloadHandler)
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
+
         _githubClient = new GithubReleaseClient(
             _apiClient,
             _downloadClient,
-            $"PaiMengLauncher/{AppVersionHelper.NumericVersion}");
+            $"PaiMengLauncher/{AppVersionHelper.NumericVersion}",
+            fallbackApiClient: _directApiClient,
+            fallbackDownloadClient: _directDownloadClient);
     }
 
     public async Task<UpdateCheckResult> CheckUpdateAsync()
     {
-        var probe = await ProbeUpdateAsync().ConfigureAwait(false);
-        var offer = probe.Succeeded && probe.HasUpdate ? _latestOffer : null;
+        var (probe, availableOffer) = await FetchUpdateAsync().ConfigureAwait(false);
+        var offer = probe.Succeeded && probe.HasUpdate ? availableOffer : null;
         return new UpdateCheckResult
         {
             ShouldShowUpdate = offer != null,
@@ -74,6 +104,10 @@ public sealed class UpdateService : IUpdateService, IDisposable
     }
 
     public async Task<UpdateProbeResult> ProbeUpdateAsync(CancellationToken cancellationToken = default)
+        => (await FetchUpdateAsync(cancellationToken).ConfigureAwait(false)).Probe;
+
+    private async Task<(UpdateProbeResult Probe, GithubReleaseUpdate? Offer)> FetchUpdateAsync(
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var currentVersion = AppVersionHelper.NumericVersion;
@@ -93,16 +127,14 @@ public sealed class UpdateService : IUpdateService, IDisposable
 
             if (!GithubReleaseUpdatePolicy.IsNewerVersion(offer.Version, currentVersion))
             {
-                _latestOffer = null;
                 result.HasUpdate = false;
                 result.Message = "UpdateService_UpToDate".GetLocalized();
-                return result;
+                return (result, null);
             }
 
-            _latestOffer = offer;
             result.HasUpdate = true;
             result.Message = "UpdateService_NewVersionFound".GetLocalized();
-            return result;
+            return (result, offer);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -111,13 +143,12 @@ public sealed class UpdateService : IUpdateService, IDisposable
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
                                        or InvalidDataException or System.Text.Json.JsonException)
         {
-            _latestOffer = null;
             DebugLog.Info("UpdateService", $"GitHub update check skipped: {ex.Message}");
             result.Succeeded = false;
             result.HasUpdate = false;
             result.HasPreviewUpdate = false;
             result.Message = "UpdateService_Unreachable".GetLocalized();
-            return result;
+            return (result, null);
         }
     }
 
@@ -136,5 +167,7 @@ public sealed class UpdateService : IUpdateService, IDisposable
     {
         _apiClient.Dispose();
         _downloadClient.Dispose();
+        _directApiClient.Dispose();
+        _directDownloadClient.Dispose();
     }
 }

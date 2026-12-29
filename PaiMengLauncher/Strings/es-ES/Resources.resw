@@ -13521,4 +13521,18 @@ Los usuarios del servidor global pueden importar registros mediante «Obtener po
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Buscando actualizaciones…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>El manifiesto de recursos no es válido o es incoherente. No se realizaron cambios. Actualiza la lista de recursos e inténtalo de nuevo.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>No hay una copia de seguridad de limpieza disponible.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Falta la entrada original del manifiesto para este recurso. Usa «Restaurar la última copia de seguridad de limpieza».</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Alineando los manifiestos persistentes de recursos…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Restaurando la última copia de seguridad de limpieza…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Los recursos seleccionados se sustituirán por marcadores de cero bytes y se actualizarán juntos los manifiestos persistentes, las revisiones y los hashes de referencia. {0}, {1}. Estas cinemáticas y voces no estarán disponibles en el juego hasta restaurarlas. ¿Continuar?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Restaurar la última copia de seguridad de limpieza</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Restaurar los manifiestos persistentes y marcadores de revisión de la última copia de seguridad de limpieza y eliminar los archivos que sigan siendo marcadores de cero bytes. Los recursos reales descargados después se conservarán. ¿Continuar?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Copia de seguridad anterior a la última limpieza restaurada ({0} recursos).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Limpiado · Marcador de cero bytes</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>Se interrumpió la conexión de descarga. Se conservó el progreso reanudable; comprueba la conexión e inténtalo de nuevo.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>La descarga dejó de recibir datos. Se conservó el progreso reanudable; comprueba la conexión e inténtalo de nuevo.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Falló la verificación del instalador y se descartó la descarga dañada. Inténtalo de nuevo.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>No se pudo guardar el instalador. Comprueba los permisos de la carpeta y el espacio libre, y vuelve a intentarlo.</value></data>
 </root>

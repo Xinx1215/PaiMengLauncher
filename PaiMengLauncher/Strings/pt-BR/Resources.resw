@@ -13521,4 +13521,18 @@ Continuar para a página do projeto?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Verificando atualizações…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Os manifestos de recursos são inválidos ou inconsistentes. Nenhuma alteração foi feita. Atualize a lista de recursos e tente novamente.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Nenhum backup de limpeza disponível.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>A entrada original do manifesto para este recurso está ausente. Use "Restaurar o último backup de limpeza".</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Alinhando os manifestos persistentes de recursos…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Restaurando o último backup de limpeza…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Os recursos selecionados serão substituídos por marcadores de zero byte e os manifestos persistentes, revisões e hashes de referência serão atualizados juntos. {0}, {1}. Essas cenas e falas ficarão indisponíveis no jogo até serem restauradas. Continuar?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Restaurar o último backup de limpeza</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Restaurar os manifestos persistentes e marcadores de revisão do último backup de limpeza e remover os arquivos que ainda forem marcadores de zero byte. Os recursos reais baixados depois serão mantidos. Continuar?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Backup anterior à última limpeza restaurado ({0} recursos).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Limpo · Marcador de zero byte</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>A conexão de download foi interrompida. O progresso retomável foi mantido; verifique sua conexão e tente novamente.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>O download parou de receber dados. O progresso retomável foi mantido; verifique sua conexão e tente novamente.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>A verificação do instalador falhou e o download danificado foi descartado. Tente novamente.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Não foi possível salvar o instalador. Verifique as permissões da pasta e o espaço livre em disco e tente novamente.</value></data>
 </root>

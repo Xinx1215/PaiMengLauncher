@@ -123,7 +123,8 @@ public partial class MainViewModel
         CheckinCardVisibility = isCheckinCardHidden ? Visibility.Collapsed : Visibility.Visible;
 
         var hideDailyNoteCardJson = await _localSettingsService.ReadSettingAsync("IsHideDailyNoteCardEnabled");
-        bool isDailyNoteCardHidden = hideDailyNoteCardJson == null || Convert.ToBoolean(hideDailyNoteCardJson);
+        // 与设置页保持同一默认值：首次使用未写入该键时显示便签卡片。
+        bool isDailyNoteCardHidden = hideDailyNoteCardJson != null && Convert.ToBoolean(hideDailyNoteCardJson);
         DailyNoteCardVisibility = isDailyNoteCardHidden ? Visibility.Collapsed : Visibility.Visible;
 
         int activeCount = 0;

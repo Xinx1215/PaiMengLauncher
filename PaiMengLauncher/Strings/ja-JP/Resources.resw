@@ -13523,4 +13523,18 @@ UID {1} 用の新しいデータアーカイブを作成しますか？</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>アップデートを確認しています…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>リソースマニフェストが無効または一貫していません。変更は行われませんでした。リソース一覧を更新して再試行してください。</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>利用できるクリーンアップのバックアップがありません。</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>このリソースの元のマニフェスト項目がありません。「最後のクリーンアップバックアップを復元」を使用してください。</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>永続リソースマニフェストを整合しています…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>最後のクリーンアップバックアップを復元しています…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>選択したリソースを 0 バイトのプレースホルダーに置き換え、永続マニフェスト、リビジョン、基準ハッシュを一括で更新します。{0}、{1}。復元するまで、これらのカットシーンとボイスはゲーム内で利用できません。続行しますか？</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>最後のクリーンアップバックアップを復元</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>最後のクリーンアップバックアップから永続マニフェストとリビジョン目印を復元し、まだ 0 バイトのプレースホルダーであるファイルを削除します。その後ダウンロードした実データは保持されます。続行しますか？</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>最後のクリーンアップ前のバックアップを復元しました（{0} 件）。</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>クリーンアップ済み · 0 バイトのプレースホルダー</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>ダウンロード接続が中断しました。再開可能な進捗は保持されています。ネットワークを確認して再試行してください。</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>ダウンロードが長時間データを受信しませんでした。再開可能な進捗は保持されています。ネットワークを確認して再試行してください。</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>インストーラーの検証に失敗したため、破損したデータを破棄しました。再試行してください。</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>インストーラーを保存できません。保存先の権限と空き容量を確認して再試行してください。</value></data>
 </root>

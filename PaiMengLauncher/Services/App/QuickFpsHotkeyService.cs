@@ -59,6 +59,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
 
     private QuickFpsSettings _settings = new();
     private QuickFpsSettings _activeSettings = new();
+    private volatile string[] _configuredProcessNames = [];
     private InputListenerSession? _listenerSession;
     private CancellationTokenSource? _gameWatchCts;
     private volatile bool _gameRunning;
@@ -195,6 +196,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
         }
 
         _gameRunning = true;
+        _ = RefreshConfiguredProcessNamesAsync();
         _keyTracker.Clear();
         DebugLog.Info("QuickFpsHotkeyService", "Game launch confirmed; ensuring input listener is active");
         StartListener();
@@ -285,7 +287,9 @@ public sealed class QuickFpsHotkeyService : IDisposable
             var isRunning = false;
             try
             {
-                isRunning = await GameProcessHelper.IsGameRunningAsync().ConfigureAwait(false);
+                string[] processNames = await GameProcessHelper.GetConfiguredProcessNamesAsync().ConfigureAwait(false);
+                _configuredProcessNames = processNames;
+                isRunning = processNames.Any(GameProcessHelper.HasRunningProcess);
             }
             catch (Exception ex)
             {
@@ -350,6 +354,27 @@ public sealed class QuickFpsHotkeyService : IDisposable
                 break;
             }
         }
+    }
+
+    private async Task RefreshConfiguredProcessNamesAsync()
+    {
+        try
+        {
+            _configuredProcessNames = await GameProcessHelper.GetConfiguredProcessNamesAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("QuickFpsHotkeyService", $"Game process name refresh failed: {ex.Message}");
+        }
+    }
+
+    private bool IsGameActiveForHotkeys(QuickFpsSettings settings)
+    {
+        if (!settings.ListenOnlyWhileGameRunning)
+            return true;
+        if (!_gameRunning)
+            return false;
+        return GameProcessHelper.IsGameForeground(_configuredProcessNames);
     }
 
     private async Task ProcessKeyEventsAsync(CancellationToken token)
@@ -764,7 +789,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
             return;
         }
 
-        if (settings.ListenOnlyWhileGameRunning && !_gameRunning)
+        if (!IsGameActiveForHotkeys(settings))
         {
             return;
         }
@@ -865,9 +890,9 @@ public sealed class QuickFpsHotkeyService : IDisposable
             return;
         }
 
-        if (settings.ListenOnlyWhileGameRunning && !_gameRunning)
+        if (!IsGameActiveForHotkeys(settings))
         {
-            DebugLog.Info("QuickFpsHotkeyService", "Key ignored: game not running");
+            DebugLog.Info("QuickFpsHotkeyService", "Key ignored: game is not running in the foreground");
             return;
         }
 

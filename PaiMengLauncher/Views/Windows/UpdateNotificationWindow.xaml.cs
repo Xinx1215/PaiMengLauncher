@@ -581,6 +581,7 @@ public sealed partial class UpdateNotificationWindow : WindowEx
             });
         });
 
+        var installerLaunching = false;
         try
         {
             var updateService = App.GetService<IUpdateService>();
@@ -591,6 +592,7 @@ public sealed partial class UpdateNotificationWindow : WindowEx
 
             UpdateActionStatusText.Text = "UpdateNotification_LaunchingInstaller".GetLocalized();
             UpdateActionStatusText.Visibility = Visibility.Visible;
+            installerLaunching = true;
             var started = Process.Start(new ProcessStartInfo
             {
                 FileName = installerPath,
@@ -615,7 +617,20 @@ public sealed partial class UpdateNotificationWindow : WindowEx
         {
             DebugLog.Info("UpdateNotificationWindow", $"[GitHubUpdate] Download or launch failed: {ex.Message}");
             if (!_isClosed)
-                ResetUpdateButton("UpdateNotification_UpdateFailed".GetLocalized());
+            {
+                string status = ex switch
+                {
+                    _ when installerLaunching => "UpdateNotification_UpdateFailed".GetLocalized(),
+                    TimeoutException or TaskCanceledException =>
+                        "UpdateNotification_DownloadTimedOut".GetLocalized(),
+                    InvalidDataException => "UpdateNotification_DownloadVerifyFailed".GetLocalized(),
+                    UnauthorizedAccessException => "UpdateNotification_DownloadSaveFailed".GetLocalized(),
+                    HttpRequestException or IOException =>
+                        "UpdateNotification_DownloadInterrupted".GetLocalized(),
+                    _ => "UpdateNotification_UpdateFailed".GetLocalized()
+                };
+                ResetUpdateButton(status);
+            }
         }
         finally
         {

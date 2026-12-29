@@ -24,7 +24,7 @@ public sealed partial class GameUpdateService
             token.ThrowIfCancellationRequested();
 
             string assetPath = context.GetGameFilePath(asset.AssetName);
-            if (IsSlimmableAssetPath(asset.AssetName) && CutsceneProtectionService.IsStubbedAndLocked(assetPath))
+            if (IsSlimmableAssetPath(asset.AssetName) && CutsceneProtectionService.IsZeroPlaceholder(assetPath))
             {
                 Interlocked.Increment(ref skippedSlimmed);
                 int skippedCurrent = Interlocked.Increment(ref doneAssets);

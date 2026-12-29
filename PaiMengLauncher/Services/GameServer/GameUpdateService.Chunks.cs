@@ -110,7 +110,8 @@ public sealed partial class GameUpdateService
         }
     }
 
-    private async Task<bool> MergeNewAssetAsync(GameUpdateContext context, AssetProperty asset)
+    private async Task<bool> MergeNewAssetAsync(GameUpdateContext context, AssetProperty asset,
+        Action? beforeCommit = null)
     {
         string targetPath = context.GetGameFilePath(asset.AssetName);
         string? targetDirectory = Path.GetDirectoryName(targetPath);
@@ -169,7 +170,7 @@ public sealed partial class GameUpdateService
                 return false;
             }
 
-            return await CommitAssetAsync(context, tempPath, targetPath, asset.AssetSize, asset.AssetHashMd5)
+            return await CommitAssetAsync(context, tempPath, targetPath, asset.AssetSize, asset.AssetHashMd5, beforeCommit)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ZstdException)

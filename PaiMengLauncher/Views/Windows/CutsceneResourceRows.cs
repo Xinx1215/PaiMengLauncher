@@ -14,20 +14,33 @@ namespace PaiMengLauncher.Views;
 // Public properties are used by WinUI data templates.
 internal sealed class CutsceneResourceRow : ObservableObject
 {
-    private readonly Action _onSelectionChanged;
+    private readonly Action<CutsceneResourceRow> _onSelectionChanged;
     private bool _isKept;
     private readonly string[] _linkedVideoTitles = [];
+    private readonly string _displayName;
+    private readonly string _searchText;
+    private readonly string _kindTagText;
+    private readonly string _sizeLabel;
+    private readonly long _downloadBytes;
     private bool _showMediaActions;
 
-    public CutsceneResourceRow(CutsceneAsset video, Action onSelectionChanged)
+    public CutsceneResourceRow(CutsceneAsset video, Action<CutsceneResourceRow> onSelectionChanged)
     {
         Video = video;
         Chapters = [video.Chapter];
         _isKept = video.IsInstalled;
         _onSelectionChanged = onSelectionChanged;
+        _displayName = video.Metadata is { } metadata
+            ? CutsceneNames.Localize(metadata.Titles) + (video.Traveler is CutsceneTraveler traveler
+                ? $" · {traveler.DisplayName()}" : string.Empty)
+            : Path.GetFileNameWithoutExtension(video.Name);
+        _kindTagText = "Cutscene_KindVideo".GetLocalized();
+        _searchText = $"{Name} {_displayName}";
+        _sizeLabel = CutsceneResourcesWindow.FormatSize(AssetSize);
+        _downloadBytes = video.DownloadBytes;
     }
 
-    public CutsceneResourceRow(CutsceneAudioAsset audio, CutsceneNameCatalog names, Action onSelectionChanged)
+    public CutsceneResourceRow(CutsceneAudioAsset audio, CutsceneNameCatalog names, Action<CutsceneResourceRow> onSelectionChanged)
     {
         Audio = audio;
         Chapters = audio.LinkedChapters;
@@ -36,6 +49,11 @@ internal sealed class CutsceneResourceRow : ObservableObject
             .Distinct(StringComparer.CurrentCultureIgnoreCase).ToArray();
         _isKept = audio.IsInstalled;
         _onSelectionChanged = onSelectionChanged;
+        _displayName = (audio.IsQuestVoice ? "Cutscene_QuestAudioItemTitle" : "Cutscene_AudioItemTitle").GetLocalized();
+        _kindTagText = audio.LanguageKey.GetLocalized();
+        _searchText = $"{Name} {_displayName} {string.Join(" ", _linkedVideoTitles)}";
+        _sizeLabel = CutsceneResourcesWindow.FormatSize(AssetSize);
+        _downloadBytes = audio.DownloadBytes;
     }
 
     public CutsceneAsset? Video { get; }
@@ -49,7 +67,7 @@ internal sealed class CutsceneResourceRow : ObservableObject
     public bool IsStubbedLocked => Video?.IsStubbedLocked ?? Audio!.IsStubbedLocked;
     public long AssetSize => Video?.Asset.AssetSize ?? Audio!.Asset.AssetSize;
     public long DiskBytes => Video?.DiskBytes ?? Audio!.DiskBytes;
-    public long DownloadBytes => Video?.DownloadBytes ?? Audio!.DownloadBytes;
+    public long DownloadBytes => _downloadBytes;
     public bool CanRemove => Video?.CanRemove ?? Audio!.CanRemove;
     public bool CanToggle => CanRemove || !IsInstalled || RemoveUnusedTraveler;
     public string? ProtectionHint => CanToggle ? null
@@ -60,28 +78,14 @@ internal sealed class CutsceneResourceRow : ObservableObject
     public Visibility LocalActionsVisibility => _showMediaActions && IsVideo && IsInstalled
         ? Visibility.Visible : Visibility.Collapsed;
 
-    public string KindTagText => IsVideo
-        ? "Cutscene_KindVideo".GetLocalized()
-        : Audio!.LanguageKey.GetLocalized();
+    public string KindTagText => _kindTagText;
     public string KindGlyph => IsVideo ? "\uF84C" : "\uEB42";
 
-    public string DisplayName
-    {
-        get
-        {
-            if (Video is null)
-                return (Audio!.IsQuestVoice ? "Cutscene_QuestAudioItemTitle" : "Cutscene_AudioItemTitle").GetLocalized();
-            if (Video.Metadata is not { } metadata)
-                return Path.GetFileNameWithoutExtension(Video.Name);
+    public string DisplayName => _displayName;
 
-            string title = CutsceneNames.Localize(metadata.Titles);
-            return Video.Traveler is CutsceneTraveler traveler ? $"{title} · {traveler.DisplayName()}" : title;
-        }
-    }
+    public string SizeLabel => _sizeLabel;
 
-    public string SizeLabel => CutsceneResourcesWindow.FormatSize(AssetSize);
-
-    public string SearchText => $"{Name} {DisplayName} {string.Join(" ", _linkedVideoTitles)}";
+    public string SearchText => _searchText;
 
     public string StateLabel
     {
@@ -129,7 +133,7 @@ internal sealed class CutsceneResourceRow : ObservableObject
                     OnPropertyChanged(nameof(ProtectionHint));
                 }
                 OnPropertyChanged(nameof(StateLabel));
-                _onSelectionChanged();
+                _onSelectionChanged(this);
             }
         }
     }

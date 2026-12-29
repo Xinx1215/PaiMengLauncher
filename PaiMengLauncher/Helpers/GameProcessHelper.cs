@@ -5,6 +5,7 @@ Licensed under the MIT License.
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace PaiMengLauncher.Helpers;
 
@@ -16,7 +17,7 @@ public static class GameProcessHelper
     {
         try
         {
-            var exeNames = await GameExeManager.GetExeNamesAsync().ConfigureAwait(false);
+            var exeNames = await GetConfiguredProcessNamesAsync().ConfigureAwait(false);
 
             foreach (var exeName in exeNames)
             {
@@ -34,6 +35,47 @@ public static class GameProcessHelper
 
         return false;
     }
+
+    public static async Task<string[]> GetConfiguredProcessNamesAsync()
+    {
+        var exeNames = await GameExeManager.GetExeNamesAsync().ConfigureAwait(false);
+        return exeNames.Select(Path.GetFileNameWithoutExtension)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Checks the foreground window owner against the already resolved game process names.
+    /// This avoids treating a background game as active while the user is typing in another app.
+    /// </summary>
+    public static bool IsGameForeground(IReadOnlyCollection<string> processNames)
+    {
+        if (processNames.Count == 0)
+            return false;
+        try
+        {
+            IntPtr foreground = GetForegroundWindow();
+            if (foreground == IntPtr.Zero)
+                return false;
+            _ = GetWindowThreadProcessId(foreground, out uint processId);
+            if (processId == 0)
+                return false;
+            using var process = Process.GetProcessById(checked((int)processId));
+            return processNames.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
+                                       or Win32Exception or NotSupportedException or OverflowException)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     public static bool HasRunningProcess(string? processName)
     {

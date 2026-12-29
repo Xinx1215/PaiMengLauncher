@@ -19,9 +19,10 @@ namespace PaiMengLauncher.Services.GameServer;
 
 internal static partial class CutsceneCatalogUpdater
 {
-    // Keep the reviewed seed available independently of the launcher source tree.
+    // Reviewed public seed used by the resource manager for its first online load.
+    // Pin the commit so an upstream branch update cannot silently change the seed schema.
     private const string PublishedCatalogUrl =
-        "http://127.0.0.1:9/offline/CutsceneNames.json";
+        "https://raw.githubusercontent.com/ChiyukiKazama/FufuLauncher/003d87954bfa98d0a3da3ce551ff8a4c43720f13/FufuLauncher/Assets/CutsceneNames.json";
     private const string AnimeGameDataRepoApiCommitUrl =
         "https://api.github.com/repos/DimbreathBot/AnimeGameData/commits/master";
     private const string AnimeGameDataRawBase =

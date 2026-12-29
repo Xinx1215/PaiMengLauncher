@@ -13515,4 +13515,18 @@ Bilibili समर्थित; Miyoushe लॉगिन आवश्यक न�
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>अपडेट की जाँच की जा रही है…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>संसाधन मैनिफ़ेस्ट अमान्य या असंगत हैं। कोई बदलाव नहीं किया गया। संसाधन सूची रीफ़्रेश करें और फिर से प्रयास करें।</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>क्लीनअप का कोई बैकअप उपलब्ध नहीं है।</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>इस संसाधन की मूल मैनिफ़ेस्ट प्रविष्टि अनुपलब्ध है। इसके बजाय “अंतिम क्लीनअप बैकअप पुनर्स्थापित करें” का उपयोग करें।</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>स्थायी संसाधन मैनिफ़ेस्ट संरेखित किए जा रहे हैं…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>अंतिम क्लीनअप बैकअप पुनर्स्थापित किया जा रहा है…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>चयनित संसाधन शून्य-बाइट प्लेसहोल्डर से बदले जाएँगे और स्थायी मैनिफ़ेस्ट, रिवीज़न तथा आधार हैश साथ में अपडेट होंगे। {0}, {1}। पुनर्स्थापित होने तक ये कटसीन और संवाद गेम में उपलब्ध नहीं रहेंगे। जारी रखें?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>अंतिम क्लीनअप बैकअप पुनर्स्थापित करें</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>अंतिम क्लीनअप बैकअप से स्थायी मैनिफ़ेस्ट और रिवीज़न मार्कर पुनर्स्थापित करें तथा अभी भी शून्य-बाइट प्लेसहोल्डर वाली फ़ाइलें हटाएँ। बाद में डाउनलोड किए गए वास्तविक संसाधन बने रहेंगे। जारी रखें?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>अंतिम क्लीनअप से पहले का बैकअप पुनर्स्थापित हुआ ({0} संसाधन)।</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>साफ़ किया गया · शून्य-बाइट प्लेसहोल्डर</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>डाउनलोड कनेक्शन टूट गया। आगे बढ़ाने योग्य प्रगति सुरक्षित रखी गई है; कनेक्शन जाँचकर फिर प्रयास करें।</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>डाउनलोड को बहुत देर तक डेटा नहीं मिला। आगे बढ़ाने योग्य प्रगति सुरक्षित रखी गई है; कनेक्शन जाँचकर फिर प्रयास करें।</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>इंस्टॉलर सत्यापन विफल रहा और खराब डाउनलोड हटा दिया गया। कृपया फिर प्रयास करें।</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>इंस्टॉलर सहेजा नहीं जा सका। डाउनलोड फ़ोल्डर की अनुमतियाँ और खाली डिस्क स्थान जाँचकर फिर प्रयास करें।</value></data>
 </root>

@@ -180,199 +180,39 @@ public sealed partial class CutsceneResourcesWindow
         });
     }
 
-    private async void OnLockCleanedClick(object sender, RoutedEventArgs args)
+    private async void OnRestoreCleanedBackupClick(object sender, RoutedEventArgs args)
     {
         if (_catalog is not { } catalog)
             return;
 
-        await RunResourceActionAsync("Cutscene_LockingCleaned", "Cutscene_ApplyFailed", async token =>
+        if (_busy)
+            return;
+        var confirm = new ContentDialog
         {
-            var (lockedCount, _) = await Task.Run(
-                () => _service.SyncCleanedProtectionLocksAsync(catalog, lockCleaned: true, token), token);
-            if (_closed)
-                return;
-
-            CutsceneCatalog refreshed = await Task.Run(() => _service.RefreshCutscenes(catalog), token);
-            if (!_closed)
-            {
-                BindCatalog(refreshed);
-                ShowNotice(InfoBarSeverity.Success, string.Format("Cutscene_LockCleanedDone".GetLocalized(), lockedCount));
-            }
-        });
-    }
-
-    private async void OnUnlockCleanedClick(object sender, RoutedEventArgs args)
-    {
-        if (_catalog is not { } catalog)
+            XamlRoot = RootGrid.XamlRoot,
+            Title = "Cutscene_RestoreBackupMenu".GetLocalized(),
+            Content = new TextBlock { Text = "Cutscene_RestoreBackupConfirm".GetLocalized(), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = "Cutscene_RestoreBackupMenu".GetLocalized(),
+            CloseButtonText = "CancelBtn".GetLocalized(),
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await confirm.ShowAsync() != ContentDialogResult.Primary || _closed)
             return;
 
-        await RunResourceActionAsync("Cutscene_UnlockingCleaned", "Cutscene_ApplyFailed", async token =>
+        await RunResourceActionAsync("Cutscene_RestoringBackup", "Cutscene_ApplyFailed", async token =>
         {
-            var (_, unlockedCount) = await Task.Run(
-                () => _service.SyncCleanedProtectionLocksAsync(catalog, lockCleaned: false, token), token);
+            int restored = await Task.Run(
+                () => _service.RestoreLatestCutsceneAlignmentBackupAsync(catalog,
+                    new Progress<GameServerConversionProgress>(UpdateWorkProgress), token), token);
             if (_closed)
                 return;
-
             CutsceneCatalog refreshed = await Task.Run(() => _service.RefreshCutscenes(catalog), token);
             if (!_closed)
             {
                 BindCatalog(refreshed);
-                ShowNotice(InfoBarSeverity.Success, string.Format("Cutscene_UnlockCleanedDone".GetLocalized(), unlockedCount));
+                ShowNotice(InfoBarSeverity.Success, string.Format("Cutscene_RestoreBackupDone".GetLocalized(), restored));
             }
         });
-    }
-
-    private async void OnPersistentBypassClick(object sender, RoutedEventArgs args)
-    {
-        await RunResourceActionAsync(null, "Cutscene_BypassFailed", async token =>
-        {
-            string gameDir = await GetGameDirectoryAsync()
-                ?? throw new InvalidOperationException("Err_GamePathNotFound".GetLocalized());
-            var configService = App.GetService<GameServerConfigurationService>();
-            GameServerScheme scheme = configService.TryDetectCurrentScheme(gameDir)
-                ?? throw new InvalidOperationException("Err_GamePathNotFound".GetLocalized());
-
-            CutscenePersistentStatus status = await Task.Run(
-                () => CutsceneProtectionService.InspectPersistent(gameDir, scheme.IsOversea), token);
-            if (_closed)
-                return;
-
-            var statusLines = new StringBuilder();
-            statusLines.AppendLine(string.Format("Cutscene_BypassDirStatus".GetLocalized(),
-                status.Exists ? status.PersistentDirectory : "Cutscene_BypassDirMissing".GetLocalized()));
-            if (status.Exists)
-            {
-                statusLines.AppendLine(string.Format("Cutscene_BypassFilesStatus".GetLocalized(),
-                    FormatCheckMark(status.HasResRemote),
-                    FormatCheckMark(status.HasDataRemote),
-                    FormatCheckMark(status.HasSilenceRemote),
-                    status.HasBaseRevision ? "1" : "0",
-                    status.CacheVersionsCount));
-            }
-            if (!string.IsNullOrEmpty(status.DetectedLogVersionTag))
-            {
-                statusLines.AppendLine(string.Format("Cutscene_BypassDetectedLogTag".GetLocalized(),
-                    status.DetectedLogVersionTag));
-            }
-
-            var tagPasteBox = new TextBox
-            {
-                Header = "Cutscene_BypassPasteTagHeader".GetLocalized(),
-                PlaceholderText = "CNRELWin7.2.0_R12345678_S12345678_D12345678",
-                Text = status.DetectedLogVersionTag ?? string.Empty
-            };
-            var resBox = new TextBox
-            {
-                Header = "Res Version (R)",
-                PlaceholderText = "res_revision",
-                Text = status.DetectedLogRes ?? status.CurrentResRevision ?? string.Empty
-            };
-            var silenceBox = new TextBox
-            {
-                Header = "Silence Version (S)",
-                PlaceholderText = "silence_revision",
-                Text = status.DetectedLogSilence ?? status.CurrentSilenceRevision ?? string.Empty
-            };
-            var dataBox = new TextBox
-            {
-                Header = "Data Version (D)",
-                PlaceholderText = "data_revision",
-                Text = status.DetectedLogData ?? status.CurrentDataRevision ?? string.Empty
-            };
-
-            tagPasteBox.TextChanged += (_, _) =>
-            {
-                if (CutsceneProtectionService.TryParseVersionString(tagPasteBox.Text, out string r, out string s, out string d))
-                {
-                    resBox.Text = r;
-                    silenceBox.Text = s;
-                    dataBox.Text = d;
-                }
-            };
-
-            var content = new StackPanel { Spacing = 10 };
-            content.Children.Add(new InfoBar
-            {
-                IsOpen = true,
-                IsClosable = false,
-                Severity = InfoBarSeverity.Warning,
-                Message = "Cutscene_BypassRiskWarning".GetLocalized()
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = statusLines.ToString().TrimEnd(),
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap
-            });
-            content.Children.Add(tagPasteBox);
-
-            var rsdGrid = new Grid { ColumnSpacing = 8 };
-            rsdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            rsdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            rsdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(resBox, 0);
-            Grid.SetColumn(silenceBox, 1);
-            Grid.SetColumn(dataBox, 2);
-            rsdGrid.Children.Add(resBox);
-            rsdGrid.Children.Add(silenceBox);
-            rsdGrid.Children.Add(dataBox);
-            content.Children.Add(rsdGrid);
-
-            var dialog = new ContentDialog
-            {
-                XamlRoot = RootGrid.XamlRoot,
-                Title = "Cutscene_BypassCheck".GetLocalized(),
-                Content = content,
-                PrimaryButtonText = "Cutscene_BypassApplyBtn".GetLocalized(),
-                SecondaryButtonText = status.HasBackup ? "Cutscene_BypassRestoreBtn".GetLocalized() : string.Empty,
-                IsSecondaryButtonEnabled = status.HasBackup,
-                CloseButtonText = "CancelBtn".GetLocalized(),
-                DefaultButton = ContentDialogButton.Primary,
-                IsPrimaryButtonEnabled = status.Exists
-            };
-
-            SetBusy(true);
-            ContentDialogResult choice = await dialog.ShowAsync();
-            if (_closed || choice == ContentDialogResult.None)
-                return;
-
-            if (choice == ContentDialogResult.Secondary)
-            {
-                SetBusy(true, "Cutscene_BypassRestoring".GetLocalized());
-                int restored = await Task.Run(
-                    () => CutsceneProtectionService.RestorePersistentBackupAsync(gameDir, scheme.IsOversea, token),
-                    token);
-                if (!_closed)
-                    ShowNotice(InfoBarSeverity.Success, string.Format("Cutscene_BypassRestored".GetLocalized(), restored));
-                return;
-            }
-
-            SetBusy(true, "Cutscene_BypassApplying".GetLocalized());
-            string resRevision = resBox.Text;
-            string silenceRevision = silenceBox.Text;
-            string dataRevision = dataBox.Text;
-            CutscenePersistentBypassReport report = await Task.Run(() =>
-                CutsceneProtectionService.ApplyPersistentBypassAsync(
-                    gameDir,
-                    scheme.IsOversea,
-                    resRevision,
-                    silenceRevision,
-                    dataRevision,
-                    token), token);
-
-            if (!_closed)
-            {
-                string summary = string.Format("Cutscene_BypassApplied".GetLocalized(),
-                    report.DeletedFiles.Count,
-                    report.PromotedFiles.Count,
-                    string.Join(", ", report.WrittenRevisions));
-                if (report.Notes.Count > 0)
-                    summary += " · " + string.Join("；", report.Notes);
-                ShowNotice(InfoBarSeverity.Success, summary);
-            }
-        });
-
-        static string FormatCheckMark(bool ok) => ok ? "✓" : "—";
     }
 
     private async void OnAutoSetupToolsClick(object sender, RoutedEventArgs args)

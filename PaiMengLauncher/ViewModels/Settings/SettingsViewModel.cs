@@ -147,7 +147,7 @@ public partial class SettingsViewModel : ObservableRecipient
 
     [ObservableProperty] private bool _isHideGameNewsCardEnabled;
     [ObservableProperty] private bool _isHideCheckinCardEnabled;
-    [ObservableProperty] private bool _isHideDailyNoteCardEnabled = true;
+    [ObservableProperty] private bool _isHideDailyNoteCardEnabled;
 
     [ObservableProperty] private bool _showDailyNoteResin = true;
     [ObservableProperty] private bool _showDailyNoteDailyTasks = true;

@@ -85,7 +85,7 @@ public sealed partial class GameUpdateService
     private static string GetTemporaryAssetPath(string assetPath) => $"{assetPath}.{Guid.NewGuid():N}.tmp";
 
     private static async Task<bool> CommitAssetAsync(GameUpdateContext context, string tempPath, string targetPath,
-        long expectedSize, string expectedHash)
+        long expectedSize, string expectedHash, Action? beforeCommit = null)
     {
         context.Token.ThrowIfCancellationRequested();
         if (new FileInfo(tempPath).Length != expectedSize ||
@@ -95,6 +95,9 @@ public sealed partial class GameUpdateService
             return false;
         }
 
+        context.Token.ThrowIfCancellationRequested();
+        // 调用方可在完整临时文件已校验通过、但尚未覆盖目标前完成最后准备。
+        beforeCommit?.Invoke();
         context.Token.ThrowIfCancellationRequested();
         File.Move(tempPath, targetPath, overwrite: true);
         return true;

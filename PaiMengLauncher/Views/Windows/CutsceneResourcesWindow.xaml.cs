@@ -33,6 +33,11 @@ public sealed partial class CutsceneResourcesWindow : Window
     private bool _closed;
     private bool _batchSelection;
     private bool _updatingFilters;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounceTimer;
+    private readonly HashSet<CutsceneResourceRow> _dirtySelectionRows = [];
+    private Dictionary<CutsceneResourceRow, List<CutsceneChapterRow>> _rowChapters = [];
+    private long _lastProgressTick;
+    private string? _lastProgressStage;
 
     private CutsceneResourcesWindow()
     {
@@ -42,9 +47,18 @@ public sealed partial class CutsceneResourcesWindow : Window
         ConfigureWindow();
         ApplyThemeAndTitleBar();
         ApplyWindowBackdrop();
+        _searchDebounceTimer = DispatcherQueue.CreateTimer();
+        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(180);
+        _searchDebounceTimer.IsRepeating = false;
+        _searchDebounceTimer.Tick += (_, _) =>
+        {
+            if (!_closed && _catalog is not null)
+                RefreshChapters();
+        };
         Closed += (_, _) =>
         {
             _closed = true;
+            _searchDebounceTimer.Stop();
             _work?.Cancel();
             _instance = null;
         };
@@ -252,6 +266,7 @@ public sealed partial class CutsceneResourcesWindow : Window
                 .ToList();
         }
         PendingOnlyButton.IsChecked = false;
+        _dirtySelectionRows.Clear();
         UpdateCatalogAvailability();
         UpdateGameVersionHeader();
         BuildFilters();
@@ -357,8 +372,10 @@ public sealed partial class CutsceneResourcesWindow : Window
 
     private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        if (_catalog is not null)
-            RefreshChapters();
+        if (_catalog is null)
+            return;
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
     }
 
     private void OnSortChanged(object sender, SelectionChangedEventArgs args)
@@ -426,9 +443,21 @@ public sealed partial class CutsceneResourcesWindow : Window
                 group.Key,
                 group.OrderBy(row => row.IsAudio).ThenBy(row => row.Name).ToArray())
             {
-                IsExpanded = terms.Length > 0 || expanded.Contains(group.Key)
+                IsExpanded = expanded.Contains(group.Key)
             });
         _chapters = OrderChaptersByRelease(chapters, descending: SortDirection.SelectedIndex == 1).ToList();
+        var rowChapters = new Dictionary<CutsceneResourceRow, List<CutsceneChapterRow>>();
+        foreach (CutsceneChapterRow chapter in _chapters)
+        {
+            foreach (CutsceneResourceRow row in chapter.Rows)
+            {
+                if (!rowChapters.TryGetValue(row, out List<CutsceneChapterRow>? linked))
+                    rowChapters[row] = linked = [];
+                linked.Add(chapter);
+            }
+        }
+        _rowChapters = rowChapters;
+        _dirtySelectionRows.Clear();
         UpdateDisplayOptions();
         ChapterList.ItemsSource = _chapters;
         EmptyText.Text = (_catalog is null ? "Cutscene_NothingLoaded"
@@ -442,8 +471,15 @@ public sealed partial class CutsceneResourcesWindow : Window
     {
         if (terms.Length == 0)
             return true;
-        string search = $"{row.SearchText} {row.KindTagText} {chapter.Title} {chapter.Label}";
-        return terms.All(term => search.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+        foreach (string term in terms)
+        {
+            if (!row.SearchText.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                && !row.KindTagText.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                && !chapter.Title.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                && !chapter.Label.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                return false;
+        }
+        return true;
     }
 
     private static IOrderedEnumerable<CutsceneChapterRow> OrderChaptersByRelease(IEnumerable<CutsceneChapterRow> chapters,
@@ -500,7 +536,10 @@ public sealed partial class CutsceneResourcesWindow : Window
 
         _batchSelection = true;
         foreach (var row in _items)
+        {
             row.SetTravelerRemoval(traveler);
+            _dirtySelectionRows.Add(row);
+        }
         _batchSelection = false;
         OnSelectionChanged();
     }
@@ -590,41 +629,97 @@ public sealed partial class CutsceneResourcesWindow : Window
         OnSelectionChanged();
     }
 
+    private void OnSelectionChanged(CutsceneResourceRow row)
+    {
+        _dirtySelectionRows.Add(row);
+        OnSelectionChanged();
+    }
+
     private void OnSelectionChanged()
     {
         if (_batchSelection)
             return;
+        CutsceneResourceRow[] dirty = _dirtySelectionRows.ToArray();
+        _dirtySelectionRows.Clear();
         if (PendingOnlyButton.IsChecked == true)
         {
             RefreshChapters();
             return;
         }
 
-        foreach (var chapter in _chapters)
+        var changedChapters = new HashSet<CutsceneChapterRow>();
+        foreach (CutsceneResourceRow row in dirty)
+        {
+            if (_rowChapters.TryGetValue(row, out List<CutsceneChapterRow>? chapters))
+                foreach (CutsceneChapterRow chapter in chapters)
+                    changedChapters.Add(chapter);
+        }
+        foreach (CutsceneChapterRow chapter in changedChapters)
             chapter.RefreshSelection();
         UpdateSummary();
     }
 
     private void UpdateSummary()
     {
-        var videos = _items.Where(row => row.IsVideo).ToArray();
-        var audios = _items.Where(row => row.IsAudio).ToArray();
-        long total = _items.Sum(row => row.AssetSize);
-        int installedVideos = videos.Count(row => row.IsInstalled);
-        int installedAudios = audios.Count(row => row.IsInstalled);
-        long local = _items.Sum(row => row.DiskBytes);
-        var removal = _items.Where(row => row.IsRemovalPending).ToArray();
-        var download = _items.Where(row => row.IsDownloadPending).ToArray();
-        long removalBytes = removal.Sum(row => row.DiskBytes);
-        long downloadBytes = download.Sum(row => row.DownloadBytes);
-        long installDelta = download.Sum(row => row.AssetSize - row.DiskBytes);
+        int totalVideos = 0, installedVideos = 0, totalAudios = 0, installedAudios = 0;
+        int removalCount = 0, downloadCount = 0;
+        long total = 0, local = 0, removalBytes = 0, downloadBytes = 0, installDelta = 0;
+        bool aetherInstalled = false, lumineInstalled = false, clearTraveler = false;
+        bool hasRemovableAudio = false, chinese = false, english = false, japanese = false, korean = false;
+        bool anyNotInstalled = false;
+        foreach (CutsceneResourceRow row in _items)
+        {
+            long disk = row.DiskBytes;
+            long size = row.AssetSize;
+            bool installed = row.IsInstalled;
+            total += size;
+            local += disk;
+            if (!installed) anyNotInstalled = true;
+            if (row.IsVideo)
+            {
+                totalVideos++;
+                if (installed)
+                {
+                    installedVideos++;
+                    if (row.Video!.Traveler == CutsceneTraveler.Aether) aetherInstalled = true;
+                    else if (row.Video.Traveler == CutsceneTraveler.Lumine) lumineInstalled = true;
+                }
+            }
+            else
+            {
+                totalAudios++;
+                if (installed) installedAudios++;
+                bool removable = installed && row.CanRemove;
+                if (removable)
+                {
+                    hasRemovableAudio = true;
+                    string? lang = row.AudioLanguageFolder;
+                    if (lang == "Chinese") chinese = true;
+                    else if (lang == "English(US)") english = true;
+                    else if (lang == "Japanese") japanese = true;
+                    else if (lang == "Korean") korean = true;
+                }
+            }
+            if (row.RemoveUnusedTraveler) clearTraveler = true;
+            if (row.IsRemovalPending)
+            {
+                removalCount++;
+                removalBytes += disk;
+            }
+            if (row.IsDownloadPending)
+            {
+                downloadCount++;
+                downloadBytes += row.DownloadBytes;
+                installDelta += size - disk;
+            }
+        }
         long net = installDelta - removalBytes;
 
-        InstallSummary.Text = audios.Length > 0
+        InstallSummary.Text = totalAudios > 0
             ? string.Format("Cutscene_InstallSummaryWithAudio".GetLocalized(),
-                installedVideos, videos.Length, installedAudios, audios.Length, FormatSize(local), FormatSize(total))
+                installedVideos, totalVideos, installedAudios, totalAudios, FormatSize(local), FormatSize(total))
             : string.Format("Cutscene_InstallSummary".GetLocalized(),
-                installedVideos, videos.Length, FormatSize(local), FormatSize(total));
+                installedVideos, totalVideos, FormatSize(local), FormatSize(total));
 
         NetChangeText.Text = net == 0 ? string.Empty : $"{(net < 0 ? "−" : "+")}{FormatSize(Math.Abs(net))}";
         RetainedColumn.Width = Star(local - removalBytes);
@@ -633,32 +728,33 @@ public sealed partial class CutsceneResourcesWindow : Window
         AbsentColumn.Width = Star(total == 0 ? 1 : total - local - installDelta);
         RemovalText.Text = string.Format("Cutscene_DeleteSummary".GetLocalized(), FormatSize(removalBytes));
         DownloadText.Text = string.Format("Cutscene_DownloadSummary".GetLocalized(), FormatSize(downloadBytes));
-        ApplyButton.IsEnabled = !_busy && (removal.Length > 0 || download.Length > 0);
-        int pendingCount = removal.Length + download.Length;
+        ApplyButton.IsEnabled = !_busy && (removalCount > 0 || downloadCount > 0);
+        int pendingCount = removalCount + downloadCount;
         PendingOnlyButton.Content = string.Format("Cutscene_PendingFilter".GetLocalized(), pendingCount);
         PendingOnlyButton.Visibility = pendingCount > 0 || PendingOnlyButton.IsChecked == true
             ? Visibility.Visible : Visibility.Collapsed;
 
-        RemoveAetherItem.IsEnabled = videos.Any(row => row.IsInstalled && row.Video!.Traveler == CutsceneTraveler.Aether);
-        RemoveLumineItem.IsEnabled = videos.Any(row => row.IsInstalled && row.Video!.Traveler == CutsceneTraveler.Lumine);
-        ClearTravelerItem.IsEnabled = videos.Any(row => row.RemoveUnusedTraveler);
+        RemoveAetherItem.IsEnabled = aetherInstalled;
+        RemoveLumineItem.IsEnabled = lumineInstalled;
+        ClearTravelerItem.IsEnabled = clearTraveler;
+        QueueLinkedAudioItem.IsEnabled = hasRemovableAudio;
+        QueueChineseAudioItem.IsEnabled = chinese;
+        QueueEnglishAudioItem.IsEnabled = english;
+        QueueJapaneseAudioItem.IsEnabled = japanese;
+        QueueKoreanAudioItem.IsEnabled = korean;
+        TravelerButton.IsEnabled = !_busy && (aetherInstalled || lumineInstalled || hasRemovableAudio);
+        RestoreCleanedBackupItem.IsEnabled = !_busy && anyNotInstalled;
 
-        bool hasRemovableAudios = audios.Any(row => row.IsInstalled && row.CanRemove);
-        QueueLinkedAudioItem.IsEnabled = hasRemovableAudios;
-        QueueChineseAudioItem.IsEnabled = audios.Any(r => r.AudioLanguageFolder == "Chinese" && r.IsInstalled && r.CanRemove);
-        QueueEnglishAudioItem.IsEnabled = audios.Any(r => r.AudioLanguageFolder == "English(US)" && r.IsInstalled && r.CanRemove);
-        QueueJapaneseAudioItem.IsEnabled = audios.Any(r => r.AudioLanguageFolder == "Japanese" && r.IsInstalled && r.CanRemove);
-        QueueKoreanAudioItem.IsEnabled = audios.Any(r => r.AudioLanguageFolder == "Korean" && r.IsInstalled && r.CanRemove);
-        TravelerButton.IsEnabled = !_busy && (RemoveAetherItem.IsEnabled || RemoveLumineItem.IsEnabled || hasRemovableAudios);
-
-        LockCleanedItem.IsEnabled = !_busy && _items.Any(row => !row.IsInstalled);
-        UnlockCleanedItem.IsEnabled = !_busy && _items.Any(row => row.IsStubbedLocked);
-
-        var visible = _chapters.SelectMany(chapter => chapter.Rows).Distinct().ToArray();
-        KeepVisible.IsEnabled = !_busy && visible.Any(row => row.CanToggle);
-        KeepVisible.IsChecked = CutsceneChapterRow.GetKeepState(visible);
-        VisibleSummary.Text = string.Format("Cutscene_VisibleSummary".GetLocalized(),
-            visible.Count(row => row.IsKept), visible.Length);
+        int visibleCount = 0, visibleKept = 0, visibleToggle = 0;
+        foreach (CutsceneResourceRow row in _rowChapters.Keys)
+        {
+            visibleCount++;
+            if (row.IsKept) visibleKept++;
+            if (row.CanToggle) visibleToggle++;
+        }
+        KeepVisible.IsEnabled = !_busy && visibleToggle > 0;
+        KeepVisible.IsChecked = visibleKept == 0 ? false : visibleKept == visibleCount ? true : null;
+        VisibleSummary.Text = string.Format("Cutscene_VisibleSummary".GetLocalized(), visibleKept, visibleCount);
     }
 
     private async void OnApplyClick(object sender, RoutedEventArgs args)
@@ -675,16 +771,13 @@ public sealed partial class CutsceneResourcesWindow : Window
             .Where(row => row.IsAudio && (row.IsRemovalPending || row.IsDownloadPending))
             .Select(row => new CutsceneAudioChange(row.Audio!, row.IsKept))
             .ToArray();
-        bool useStubLock = StubLockProtectionCheck.IsChecked == true;
-
         using var work = new CancellationTokenSource();
         _work = work;
         SetBusy(true);
         try
         {
             string message = (videoChanges.Any(c => !c.Keep && !c.RemoveUnusedTraveler) || audioChanges.Any(c => !c.Keep))
-                ? string.Format((useStubLock ? "Cutscene_ConfirmStubLock" : "Cutscene_Confirm").GetLocalized(),
-                    RemovalText.Text, DownloadText.Text)
+                ? string.Format("Cutscene_ConfirmAlignment".GetLocalized(), RemovalText.Text, DownloadText.Text)
                 : $"{RemovalText.Text} · {DownloadText.Text}";
             if (videoChanges.FirstOrDefault(change => change.RemoveUnusedTraveler)?.Video.Traveler is CutsceneTraveler traveler)
                 message += "\n\n" + string.Format("Cutscene_ConfirmTraveler".GetLocalized(), traveler.DisplayName());
@@ -717,7 +810,7 @@ public sealed partial class CutsceneResourcesWindow : Window
             SetBusy(true, "Cutscene_Apply".GetLocalized());
             var progress = new Progress<GameServerConversionProgress>(UpdateWorkProgress);
             await Task.Run(() => _service.ApplyResourceChangesAsync(
-                catalog, videoChanges, audioChanges, useStubLock, progress, work.Token), work.Token);
+                catalog, videoChanges, audioChanges, false, progress, work.Token), work.Token);
             if (!_closed)
                 ShowNotice(InfoBarSeverity.Success, "Cutscene_Applied".GetLocalized());
         }
@@ -769,6 +862,13 @@ public sealed partial class CutsceneResourcesWindow : Window
     {
         if (_closed || !_busy)
             return;
+        long now = Environment.TickCount64;
+        bool stageChanged = !string.Equals(_lastProgressStage, value.Stage, StringComparison.Ordinal);
+        bool completed = value.Percent >= 100;
+        if (!stageChanged && !completed && now - _lastProgressTick < 50)
+            return;
+        _lastProgressTick = now;
+        _lastProgressStage = value.Stage;
         WorkStatus.Text = value.Stage;
         WorkProgress.IsIndeterminate = value.TotalChunks == 0;
         WorkProgress.Value = value.Percent;
@@ -777,6 +877,8 @@ public sealed partial class CutsceneResourcesWindow : Window
     private void SetBusy(bool busy, string? status = null)
     {
         _busy = busy;
+        _lastProgressTick = 0;
+        _lastProgressStage = status;
         ChapterList.IsEnabled = !busy;
         bool canManage = !busy && _nameCatalog is not null;
         ResourceActionsButton.IsEnabled = canManage;
@@ -792,7 +894,6 @@ public sealed partial class CutsceneResourcesWindow : Window
         AudioLanguageFilter.IsEnabled = !busy && GetSelectedResourceScope() != "Video";
         SortDirection.IsEnabled = !busy;
         PendingOnlyButton.IsEnabled = !busy;
-        StubLockProtectionCheck.IsEnabled = !busy;
         Filters.IsEnabled = !busy;
         foreach (SelectorBarItem filter in Filters.Items)
             filter.IsEnabled = !busy;

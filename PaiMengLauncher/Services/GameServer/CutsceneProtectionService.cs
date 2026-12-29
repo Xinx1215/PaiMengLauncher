@@ -86,11 +86,31 @@ internal static partial class CutsceneProtectionService
         if (streamingBytes == expectedSize || persistentBytes == expectedSize)
             return CutsceneLocalState.Installed;
 
-        if (IsStubbedAndLocked(streamingPath)
-            || (!string.IsNullOrEmpty(persistentPath) && IsStubbedAndLocked(persistentPath)))
+        if (IsZeroPlaceholder(streamingPath)
+            || (!string.IsNullOrEmpty(persistentPath) && IsZeroPlaceholder(persistentPath)))
             return CutsceneLocalState.StubbedLocked;
 
         return CutsceneLocalState.MissingOrPartial;
+    }
+
+    /// <summary>
+    /// 新旧方案共用的零字节占位识别。该判断不修改文件，也不要求存在拒写 ACL。
+    /// </summary>
+    public static bool IsZeroPlaceholder(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+                return false;
+            FileAttributes attrs = File.GetAttributes(path);
+            if ((attrs & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+                return false;
+            return new FileInfo(path).Length == 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 
     public static bool IsStubbedAndLocked(string path)

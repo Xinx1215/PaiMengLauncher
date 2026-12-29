@@ -514,7 +514,11 @@
                                 Text="{helpers:Loc Key=Panel_ResourcesDesc}" />
                         </StackPanel>
 
-                        <Grid>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <Button Style="{StaticResource ToolCardButtonStyle}" Click="OnOpenVideoResourcesClick">
                                 <Grid ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -536,6 +540,30 @@
                                                    Text="{helpers:Loc Key=Home_WidgetVideo}" />
                                         <TextBlock FontSize="13" Foreground="{ThemeResource PanelSecondaryTextBrush}"
                                                    Text="{helpers:Loc Key=Home_VideoTooltip}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource ToolCardButtonStyle}"
+                                    Click="OnOpenCutsceneResourcesClick">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="48" Height="48" Background="{ThemeResource PanelCardBrush}"
+                                            CornerRadius="10">
+                                        <Viewbox Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <FontIcon Glyph="&#xE786;" Foreground="{ThemeResource PanelTextBrush}" />
+                                        </Viewbox>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock FontSize="17" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource PanelTextBrush}"
+                                                   Text="{helpers:Loc Key=Cutscene_Title}" />
+                                        <TextBlock FontSize="13" Foreground="{ThemeResource PanelSecondaryTextBrush}"
+                                                   Text="{helpers:Loc Key=Cutscene_CardDescription}"
+                                                   TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
                             </Button>

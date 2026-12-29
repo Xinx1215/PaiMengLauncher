@@ -13527,4 +13527,18 @@ Continuare verso la pagina del progetto?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Ricerca di aggiornamenti…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>I manifest delle risorse non sono validi o coerenti. Nessuna modifica eseguita. Aggiorna l’elenco delle risorse e riprova.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Nessun backup di pulizia disponibile.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>Manca la voce originale del manifest per questa risorsa. Usa «Ripristina l’ultimo backup di pulizia».</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Allineamento dei manifest persistenti delle risorse…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Ripristino dell’ultimo backup di pulizia…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Le risorse selezionate saranno sostituite con segnaposto da zero byte e i manifest persistenti, le revisioni e gli hash di base saranno aggiornati insieme. {0}, {1}. Queste scene e battute non saranno disponibili nel gioco finché non vengono ripristinate. Continuare?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Ripristina l’ultimo backup di pulizia</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Ripristina i manifest persistenti e i marcatori di revisione dall’ultimo backup di pulizia e rimuovi i file ancora vuoti. Le risorse reali scaricate in seguito saranno mantenute. Continuare?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Backup precedente all’ultima pulizia ripristinato ({0} risorse).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Pulito · Segnaposto da zero byte</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>La connessione di download è stata interrotta. I progressi ripristinabili sono stati conservati; controlla la connessione e riprova.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Il download non riceve più dati. I progressi ripristinabili sono stati conservati; controlla la connessione e riprova.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>Verifica del programma di installazione non riuscita; il download danneggiato è stato eliminato. Riprova.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Impossibile salvare il programma di installazione. Controlla i permessi della cartella e lo spazio libero, quindi riprova.</value></data>
 </root>

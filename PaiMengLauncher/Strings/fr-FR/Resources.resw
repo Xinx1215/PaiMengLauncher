@@ -13520,4 +13520,18 @@ Continuer vers la page du projet ?</value>
   <data name="UpdateService_Checking" xml:space="preserve">
     <value>Recherche de mises à jour…</value>
   </data>
+<data name="Cutscene_AlignmentInvalidManifest" xml:space="preserve"><value>Les manifestes de ressources sont non valides ou incohérents. Aucune modification n’a été effectuée. Actualisez la liste des ressources puis réessayez.</value></data>
+<data name="Cutscene_AlignmentRestoreUnavailable" xml:space="preserve"><value>Aucune sauvegarde de nettoyage n’est disponible.</value></data>
+<data name="Cutscene_AlignmentRestoreEntryUnavailable" xml:space="preserve"><value>L’entrée d’origine du manifeste pour cette ressource est absente. Utilisez « Restaurer la dernière sauvegarde de nettoyage ».</value></data>
+<data name="Cutscene_Aligning" xml:space="preserve"><value>Alignement des manifestes de ressources persistants…</value></data>
+<data name="Cutscene_RestoringBackup" xml:space="preserve"><value>Restauration de la dernière sauvegarde de nettoyage…</value></data>
+<data name="Cutscene_ConfirmAlignment" xml:space="preserve"><value>Les ressources sélectionnées seront remplacées par des marqueurs de zéro octet et les manifestes persistants, révisions et hashes de référence seront mis à jour ensemble. {0}, {1}. Ces cinématiques et répliques seront indisponibles en jeu jusqu’à leur restauration. Continuer ?</value></data>
+<data name="Cutscene_RestoreBackupMenu" xml:space="preserve"><value>Restaurer la dernière sauvegarde de nettoyage</value></data>
+<data name="Cutscene_RestoreBackupConfirm" xml:space="preserve"><value>Restaurer les manifestes persistants et les marqueurs de révision de la dernière sauvegarde de nettoyage, puis supprimer les fichiers encore vides. Les vraies ressources retéléchargées seront conservées. Continuer ?</value></data>
+<data name="Cutscene_RestoreBackupDone" xml:space="preserve"><value>Sauvegarde précédant le dernier nettoyage restaurée ({0} ressources).</value></data>
+<data name="Cutscene_StubbedLocked" xml:space="preserve"><value>Nettoyé · Marqueur de zéro octet</value></data>
+<data name="UpdateNotification_DownloadInterrupted" xml:space="preserve"><value>La connexion de téléchargement a été interrompue. La progression reprenable est conservée ; vérifiez votre connexion puis réessayez.</value></data>
+<data name="UpdateNotification_DownloadTimedOut" xml:space="preserve"><value>Le téléchargement ne reçoit plus de données. La progression reprenable est conservée ; vérifiez votre connexion puis réessayez.</value></data>
+<data name="UpdateNotification_DownloadVerifyFailed" xml:space="preserve"><value>La vérification du programme d’installation a échoué et le téléchargement endommagé a été supprimé. Veuillez réessayer.</value></data>
+<data name="UpdateNotification_DownloadSaveFailed" xml:space="preserve"><value>Impossible d’enregistrer le programme d’installation. Vérifiez les autorisations du dossier et l’espace disque, puis réessayez.</value></data>
 </root>

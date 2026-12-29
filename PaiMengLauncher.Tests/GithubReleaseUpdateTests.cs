@@ -139,7 +139,8 @@ public sealed class GithubReleaseUpdateTests
                 return BinaryResponse(Payload);
             });
             using var httpClient = new HttpClient(handler);
-            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0");
+            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0",
+                maxDownloadAttempts: 3, retryDelay: TimeSpan.Zero);
             var progress = new InlineProgress();
 
             var path = await client.DownloadInstallerAsync(update, root, progress);
@@ -173,12 +174,100 @@ public sealed class GithubReleaseUpdateTests
             var update = GithubReleaseUpdatePolicy.ParseLatestRelease(BuildReleaseJson(digest: new string('0', 64)));
             var handler = new StubHandler(_ => BinaryResponse(Payload));
             using var httpClient = new HttpClient(handler);
-            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0");
+            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0",
+                maxDownloadAttempts: 3, retryDelay: TimeSpan.Zero);
 
             await Assert.ThrowsAsync<InvalidDataException>(() =>
                 client.DownloadInstallerAsync(update, root));
 
             Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+            Assert.Equal(3, handler.RequestCount);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ApiUsesDirectFallbackWhenProxyRequestsAreRateLimited()
+    {
+        var primary = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent("API rate limit exceeded")
+        });
+        var fallback = new StubHandler(_ => JsonResponse(BuildReleaseJson()));
+        using var primaryClient = new HttpClient(primary);
+        using var fallbackClient = new HttpClient(fallback);
+        var client = new GithubReleaseClient(primaryClient, primaryClient, "PaiMengLauncher/1.7.6.0",
+            fallbackApiClient: fallbackClient, fallbackDownloadClient: fallbackClient);
+
+        var update = await client.FetchLatestReleaseAsync();
+
+        Assert.Equal(Version, update.Version);
+        Assert.Equal(1, primary.RequestCount);
+        Assert.Equal(1, fallback.RequestCount);
+    }
+
+    [Fact]
+    public async Task DownloadFallsBackToDirectTransportAfterProxyForbidden()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(BuildReleaseJson());
+            var primary = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+            var fallback = new StubHandler(_ => BinaryResponse(Payload));
+            using var primaryClient = new HttpClient(primary);
+            using var fallbackClient = new HttpClient(fallback);
+            var client = new GithubReleaseClient(primaryClient, primaryClient, "PaiMengLauncher/1.7.6.0",
+                fallbackApiClient: fallbackClient, fallbackDownloadClient: fallbackClient, retryDelay: TimeSpan.Zero);
+
+            var path = await client.DownloadInstallerAsync(update, root);
+
+            Assert.Equal(Payload, await File.ReadAllBytesAsync(path));
+            Assert.Equal(1, primary.RequestCount);
+            Assert.Equal(1, fallback.RequestCount);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task DownloadResumesFromVerifiedRangeAndChecksWholeFileDigest()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(BuildReleaseJson());
+            var partial = Payload[..9];
+            var remainder = Payload[9..];
+            var path = Path.Combine(root, InstallerName);
+            await File.WriteAllBytesAsync(path + ".part", partial);
+            string? requestedRange = null;
+            var handler = new StubHandler(request =>
+            {
+                requestedRange = request.Headers.Range?.ToString();
+                var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+                {
+                    Content = new ByteArrayContent(remainder)
+                };
+                response.Content.Headers.ContentRange =
+                    new System.Net.Http.Headers.ContentRangeHeaderValue(partial.Length,
+                        Payload.Length - 1, Payload.Length);
+                return response;
+            });
+            using var httpClient = new HttpClient(handler);
+            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0",
+                retryDelay: TimeSpan.Zero);
+
+            var downloaded = await client.DownloadInstallerAsync(update, root);
+
+            Assert.Equal($"bytes={partial.Length}-", requestedRange);
+            Assert.Equal(Payload, await File.ReadAllBytesAsync(downloaded));
+            Assert.False(File.Exists(downloaded + ".part"));
             Assert.Equal(1, handler.RequestCount);
         }
         finally

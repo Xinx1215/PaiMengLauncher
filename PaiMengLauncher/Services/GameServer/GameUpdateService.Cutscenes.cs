@@ -156,13 +156,15 @@ public sealed partial class GameUpdateService
             CutsceneTraveler? traveler = CutsceneTravelers.FindVariant(name, shippedFiles);
             string streamingPath = Path.Combine(videoDir, name);
             string persistentPath = Path.Combine(persistentVideoDir, name);
+            CutsceneLocalState localState = ProbeCutsceneLocalState(
+                streamingPath, persistentPath, asset.AssetSize, out long localBytes, out long persistentBytes);
             videos.Add(new CutsceneAsset(
                 asset,
                 CutsceneChapter.FromFileName(name),
                 CutsceneRemovalProtection.Unclassified,
-                GetCutsceneFileSize(streamingPath),
-                GetCutsceneFileSize(persistentPath),
-                CutsceneProtectionService.GetLocalState(streamingPath, persistentPath, asset.AssetSize),
+                localBytes,
+                persistentBytes,
+                localState,
                 traveler,
                 null));
         }
@@ -184,7 +186,10 @@ public sealed partial class GameUpdateService
             earlierVideos,
             earlierAudios,
             earlierVideos is not null);
-        return RebuildCutsceneAssociations(catalog, activeCatalog, token);
+        CutsceneCatalog result = RebuildCutsceneAssociations(catalog, activeCatalog, token);
+        // 若上次在媒体提交后、清单补写前意外退出，在展示“已安装”前自动补齐条目。
+        await CutsceneManifestAlignmentService.ReconcileRestoredMediaAsync(result, token).ConfigureAwait(false);
+        return result;
     }
 
     internal CutsceneCatalog RebuildCutsceneAssociations(
@@ -245,11 +250,13 @@ public sealed partial class GameUpdateService
             {
                 string streamingPath = Path.Combine(catalog.VideoDirectory, video.Name);
                 string persistentPath = Path.Combine(catalog.PersistentVideoDirectory, video.Name);
+                CutsceneLocalState localState = ProbeCutsceneLocalState(
+                    streamingPath, persistentPath, video.Asset.AssetSize, out long localBytes, out long persistentBytes);
                 return video with
                 {
-                    LocalBytes = GetCutsceneFileSize(streamingPath),
-                    PersistentBytes = GetCutsceneFileSize(persistentPath),
-                    LocalState = CutsceneProtectionService.GetLocalState(streamingPath, persistentPath, video.Asset.AssetSize)
+                    LocalBytes = localBytes,
+                    PersistentBytes = persistentBytes,
+                    LocalState = localState
                 };
             }).ToArray(),
             Audios = catalog.Audios.Select(audio =>
@@ -257,11 +264,13 @@ public sealed partial class GameUpdateService
                 string rel = audio.RelativePath.Replace('/', Path.DirectorySeparatorChar);
                 string streamingPath = Path.Combine(catalog.AudioDirectory, rel);
                 string persistentPath = Path.Combine(catalog.PersistentAudioDirectory, rel);
+                CutsceneLocalState localState = ProbeCutsceneLocalState(
+                    streamingPath, persistentPath, audio.Asset.AssetSize, out long localBytes, out long persistentBytes);
                 return audio with
                 {
-                    LocalBytes = GetCutsceneFileSize(streamingPath),
-                    PersistentBytes = GetCutsceneFileSize(persistentPath),
-                    LocalState = CutsceneProtectionService.GetLocalState(streamingPath, persistentPath, audio.Asset.AssetSize)
+                    LocalBytes = localBytes,
+                    PersistentBytes = persistentBytes,
+                    LocalState = localState
                 };
             }).ToArray()
         };
@@ -358,7 +367,7 @@ public sealed partial class GameUpdateService
 
     internal Task ApplyCutsceneChangesAsync(CutsceneCatalog catalog, IReadOnlyList<CutsceneChange> changes,
         IProgress<GameServerConversionProgress> progress, CancellationToken token) =>
-        ApplyResourceChangesAsync(catalog, changes, [], useStubLockProtection: true, progress, token);
+        ApplyResourceChangesAsync(catalog, changes, [], false, progress, token);
 
     internal async Task ApplyResourceChangesAsync(
         CutsceneCatalog catalog,
@@ -379,6 +388,7 @@ public sealed partial class GameUpdateService
             AssetProperty Asset,
             SophonBranchInfo Source,
             string Name,
+            string RemoteName,
             string StreamingPath,
             string PersistentPath,
             long ExpectedLocalBytes,
@@ -404,6 +414,7 @@ public sealed partial class GameUpdateService
                 video.Asset,
                 catalog.Source,
                 video.Name,
+                $"StandaloneWindows64/{video.Name}",
                 streamingPath,
                 persistentPath,
                 video.LocalBytes,
@@ -430,6 +441,7 @@ public sealed partial class GameUpdateService
                 audio.Asset,
                 audio.Source,
                 audio.RelativePath,
+                audio.RelativePath,
                 streamingPath,
                 persistentPath,
                 audio.LocalBytes,
@@ -446,11 +458,10 @@ public sealed partial class GameUpdateService
                 restores.Sum(item => item.Asset.AssetSize));
         }
 
-        // Complete downloads/restores before removing or stub-locking any working copies.
-        var ordered = pendingItems.OrderByDescending(item => item.Keep).ToArray();
-        for (int index = 0; index < ordered.Length; index++)
+        // 下载或合并成功后才恢复清单条目；失败时原占位不会被提前从磁盘删除。
+        for (int index = 0; index < restores.Length; index++)
         {
-            var item = ordered[index];
+            var item = restores[index];
             token.ThrowIfCancellationRequested();
             await GameServerOperation.EnsureGameClosedAsync().ConfigureAwait(false);
             EnsureCutsceneInstallationUnchanged(catalog);
@@ -462,100 +473,72 @@ public sealed partial class GameUpdateService
             }
 
             progress.Report(new GameServerConversionProgress(
-                string.Format((item.Keep ? "Cutscene_Restoring" : "Cutscene_Removing").GetLocalized(), item.Name),
-                ordered.Length, index, 0, 0, null));
+                string.Format("Cutscene_Restoring".GetLocalized(), item.Name),
+                restores.Length + pendingItems.Count - restores.Length, index, 0, 0, null));
 
-            if (item.Keep)
+            await RestoreAssetAsync(catalog, item.Asset, item.Source, item.Name, item.StreamingPath, progress, token)
+                .ConfigureAwait(false);
+            // 媒体已通过大小与 MD5 校验并提交。清单补写不再响应普通取消；
+            // 若进程在此处中断，下次扫描会自动补齐（见 ReconcileRestoredMediaAsync）。
+            await CutsceneManifestAlignmentService.RestoreEntriesAsync(
+                catalog, [new CutsceneAlignmentRestoreItem(item.RemoteName, item.Asset.AssetHashMd5)], CancellationToken.None)
+                .ConfigureAwait(false);
+            if (File.Exists(item.PersistentPath) && CutsceneProtectionService.IsZeroPlaceholder(item.PersistentPath))
+                CutsceneProtectionService.UnlockFile(item.PersistentPath, deleteFile: true);
+        }
+
+        var removals = pendingItems.Where(item => !item.Keep).Select(item => new CutsceneAlignmentTarget(
+            item.RemoteName,
+            item.StreamingPath,
+            item.PersistentPath,
+            item.ExpectedLocalBytes,
+            item.ExpectedPersistentBytes,
+            item.Asset.AssetSize,
+            item.Asset.AssetHashMd5)).ToArray();
+        if (removals.Length > 0)
+        {
+            var placeholders = new List<CutsceneAlignmentTarget>();
+            foreach (var video in catalog.Videos)
             {
-                CutsceneProtectionService.UnlockCleanedAsset(item.StreamingPath, item.PersistentPath, deleteStub: true);
-                await RestoreAssetAsync(catalog, item.Asset, item.Source, item.Name, item.StreamingPath, progress, token)
-                    .ConfigureAwait(false);
-                continue;
+                if (video.LocalBytes == 0 && video.PersistentBytes == 0
+                    && video.LocalState == CutsceneLocalState.StubbedLocked)
+                    placeholders.Add(new CutsceneAlignmentTarget(
+                        $"StandaloneWindows64/{video.Name}",
+                        Path.Combine(catalog.VideoDirectory, video.Name),
+                        Path.Combine(catalog.PersistentVideoDirectory, video.Name),
+                        0, 0, video.Asset.AssetSize, video.Asset.AssetHashMd5));
             }
-
-            string? intactPath = ResolveInstalledAssetPath(item.StreamingPath, item.PersistentPath, item.Asset.AssetSize);
-            if (intactPath is null)
-                throw new InvalidOperationException("Cutscene_RescanRequired".GetLocalized());
-
-            string hash = await HashUtility.Md5FileAsync(intactPath, token).ConfigureAwait(false);
-            if (!hash.Equals(item.Asset.AssetHashMd5, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(string.Format("Cutscene_FileChanged".GetLocalized(), item.Name));
-
-            token.ThrowIfCancellationRequested();
-            await GameServerOperation.EnsureGameClosedAsync().ConfigureAwait(false);
-            ValidateCutsceneDirectory(catalog.VideoDirectory);
-            if (GetCutsceneFileSize(item.StreamingPath) != item.ExpectedLocalBytes
-                || GetCutsceneFileSize(item.PersistentPath) != item.ExpectedPersistentBytes)
+            foreach (var audio in catalog.Audios)
             {
-                throw new InvalidOperationException("Cutscene_RescanRequired".GetLocalized());
+                if (audio.LocalBytes == 0 && audio.PersistentBytes == 0
+                    && audio.LocalState == CutsceneLocalState.StubbedLocked)
+                {
+                    string rel = audio.RelativePath.Replace('/', Path.DirectorySeparatorChar);
+                    placeholders.Add(new CutsceneAlignmentTarget(
+                        audio.RelativePath,
+                        Path.Combine(catalog.AudioDirectory, rel),
+                        Path.Combine(catalog.PersistentAudioDirectory, rel),
+                        0, 0, audio.Asset.AssetSize, audio.Asset.AssetHashMd5));
+                }
             }
-
-            if (useStubLockProtection)
-            {
-                CutsceneProtectionService.LockCleanedAsset(
-                    item.StreamingPath,
-                    item.PersistentPath,
-                    catalog.PersistentRootDirectory);
-            }
-            else
-            {
-                CutsceneProtectionService.UnlockCleanedAsset(item.StreamingPath, item.PersistentPath, deleteStub: true);
-            }
+            progress.Report(new GameServerConversionProgress(
+                "Cutscene_Aligning".GetLocalized(), removals.Length + placeholders.Count, 0, 0, 0, null));
+            CutsceneAlignmentResult aligned = await CutsceneManifestAlignmentService.ApplyRemovalsAsync(
+                catalog, removals, placeholders, progress, token).ConfigureAwait(false);
+            foreach (string leftover in aligned.Warnings)
+                DebugLog.Warn(nameof(GameUpdateService), $"暂存资源将在下次操作时重试清理: {leftover}");
         }
     }
 
-    internal async Task<(int LockedCount, int UnlockedCount)> SyncCleanedProtectionLocksAsync(
-        CutsceneCatalog catalog, bool lockCleaned, CancellationToken token)
+    internal async Task<int> RestoreLatestCutsceneAlignmentBackupAsync(CutsceneCatalog catalog,
+        IProgress<GameServerConversionProgress>? progress, CancellationToken token)
     {
         using var lease = await GameServerOperation.EnterAsync(catalog.GameDirectory, token).ConfigureAwait(false);
         EnsureCutsceneInstallationUnchanged(catalog);
-
-        int lockedCount = 0;
-        int unlockedCount = 0;
-
-        IEnumerable<(string StreamingPath, string PersistentPath, bool IsInstalled, long ExpectedSize)> targets =
-            catalog.Videos.Select(v => (
-                Path.Combine(catalog.VideoDirectory, v.Name),
-                Path.Combine(catalog.PersistentVideoDirectory, v.Name),
-                v.IsInstalled,
-                v.Asset.AssetSize))
-            .Concat(catalog.Audios.Select(a =>
-            {
-                string rel = a.RelativePath.Replace('/', Path.DirectorySeparatorChar);
-                return (
-                    Path.Combine(catalog.AudioDirectory, rel),
-                    Path.Combine(catalog.PersistentAudioDirectory, rel),
-                    a.IsInstalled,
-                    a.Asset.AssetSize);
-            }));
-
-        foreach (var (streamingPath, persistentPath, isInstalled, expectedSize) in targets)
-        {
-            token.ThrowIfCancellationRequested();
-            if (isInstalled)
-                continue;
-
-            long sBytes = GetCutsceneFileSize(streamingPath);
-            long pBytes = GetCutsceneFileSize(persistentPath);
-            if (sBytes > 0 && sBytes != expectedSize)
-                continue;
-            if (pBytes > 0 && pBytes != expectedSize)
-                continue;
-
-            if (lockCleaned)
-            {
-                CutsceneProtectionService.LockCleanedAsset(streamingPath, persistentPath, catalog.PersistentRootDirectory);
-                lockedCount++;
-            }
-            else if (CutsceneProtectionService.IsStubbedAndLocked(streamingPath)
-                || CutsceneProtectionService.IsStubbedAndLocked(persistentPath))
-            {
-                CutsceneProtectionService.UnlockCleanedAsset(streamingPath, persistentPath, deleteStub: true);
-                unlockedCount++;
-            }
-        }
-
-        return (lockedCount, unlockedCount);
+        await GameServerOperation.EnsureGameClosedAsync().ConfigureAwait(false);
+        progress?.Report(new GameServerConversionProgress(
+            "Cutscene_RestoringBackup".GetLocalized(), 1, 0, 0, 0, null));
+        return await CutsceneManifestAlignmentService.RestoreLatestBackupAsync(catalog, token).ConfigureAwait(false);
     }
 
     private async Task RestoreAssetAsync(CutsceneCatalog catalog, AssetProperty asset, SophonBranchInfo source,
@@ -575,8 +558,8 @@ public sealed partial class GameUpdateService
 
             await GameServerOperation.EnsureGameClosedAsync().ConfigureAwait(false);
             EnsureCutsceneInstallationUnchanged(catalog);
-            CutsceneProtectionService.UnlockFile(streamingPath, deleteFile: true);
-            if (!await MergeNewAssetAsync(context, asset).ConfigureAwait(false))
+            if (!await MergeNewAssetAsync(context, asset, () => CutsceneProtectionService.UnlockFile(streamingPath, deleteFile: false))
+                    .ConfigureAwait(false))
                 throw new IOException(string.Format("Cutscene_RestoreFailed".GetLocalized(), displayName));
         }
         finally
@@ -640,6 +623,8 @@ public sealed partial class GameUpdateService
             string osRelPath = relPath.Replace('/', Path.DirectorySeparatorChar);
             string streamingPath = Path.Combine(catalog.AudioDirectory, osRelPath);
             string persistentPath = Path.Combine(catalog.PersistentAudioDirectory, osRelPath);
+            CutsceneLocalState localState = ProbeCutsceneLocalState(
+                streamingPath, persistentPath, asset.AssetSize, out long localBytes, out long persistentBytes);
             result.Add(new CutsceneAudioAsset(
                 asset,
                 source,
@@ -650,9 +635,9 @@ public sealed partial class GameUpdateService
                 chapters.Count > 0 ? chapters : [CutsceneChapter.UnclassifiedVoice],
                 filenames.Count == 0 && chapters.Count > 0 && groups.Any(group => group.Quests.Count > 0),
                 protection,
-                GetCutsceneFileSize(streamingPath),
-                GetCutsceneFileSize(persistentPath),
-                CutsceneProtectionService.GetLocalState(streamingPath, persistentPath, asset.AssetSize)));
+                localBytes,
+                persistentBytes,
+                localState));
         }
 
         return result;
@@ -924,5 +909,19 @@ public sealed partial class GameUpdateService
         {
             return 0;
         }
+    }
+
+    // 一次扫描复用同一份长度结果，避免已安装资源反复查询属性。
+    private static CutsceneLocalState ProbeCutsceneLocalState(
+        string streamingPath, string persistentPath, long expectedSize, out long streamingBytes, out long persistentBytes)
+    {
+        streamingBytes = GetCutsceneFileSize(streamingPath);
+        persistentBytes = GetCutsceneFileSize(persistentPath);
+        if (streamingBytes == expectedSize || persistentBytes == expectedSize)
+            return CutsceneLocalState.Installed;
+        if (CutsceneProtectionService.IsZeroPlaceholder(streamingPath)
+            || CutsceneProtectionService.IsZeroPlaceholder(persistentPath))
+            return CutsceneLocalState.StubbedLocked;
+        return CutsceneLocalState.MissingOrPartial;
     }
 }
