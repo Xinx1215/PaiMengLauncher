@@ -157,7 +157,8 @@ public sealed partial class MainWindow
             return;
 
         DebugLog.Info("MainWindow.MemorySchedule", "[MemorySchedule] Releasing memory during game");
-        FlushMemory(force: true);
+        // Keep the schedule and telemetry, but only perform a gentle background collection during play.
+        FlushMemory(force: true, gentle: true);
     }
 
     private void StopGameMemoryStrategy(bool restoreNormal = true)

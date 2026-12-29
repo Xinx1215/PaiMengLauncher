@@ -1,4 +1,4 @@
-﻿/*
+/*
 Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
 Licensed under the MIT License.
 */
@@ -29,6 +29,13 @@ public class ScreenshotItem
     }
 
     public BitmapImage ImageSource
+    {
+        get;
+        set;
+    }
+
+    /// <summary>Full-resolution source used only when the detail viewer needs it.</summary>
+    public BitmapImage FullImageSource
     {
         get;
         set;

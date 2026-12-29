@@ -1,0 +1,31 @@
+/*
+Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
+Licensed under the MIT License.
+*/
+
+namespace PaiMengLauncher.Services;
+
+/// <summary>
+/// Runs one update check immediately and then once per period without overlap.
+/// </summary>
+public sealed class PeriodicUpdateCheckRunner
+{
+    private readonly Func<CancellationToken, Task> _checkAsync;
+    private readonly TimeSpan _interval;
+
+    public PeriodicUpdateCheckRunner(Func<CancellationToken, Task> checkAsync, TimeSpan interval)
+    {
+        _checkAsync = checkAsync ?? throw new ArgumentNullException(nameof(checkAsync));
+        if (interval <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(interval));
+        _interval = interval;
+    }
+
+    public async Task RunAsync(CancellationToken cancellationToken = default)
+    {
+        using var timer = new PeriodicTimer(_interval);
+        await _checkAsync(cancellationToken).ConfigureAwait(false);
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            await _checkAsync(cancellationToken).ConfigureAwait(false);
+    }
+}

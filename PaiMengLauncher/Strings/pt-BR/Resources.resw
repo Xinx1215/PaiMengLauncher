@@ -316,6 +316,9 @@ Se continuar, este aviso será ignorado e o Hash desta predefinição será atua
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Não foi possível salvar a configuração do caminho de armazenamento ({0}). Verifique se a pasta de destino existe e se a conta atual tem permissão de gravação nela.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Não foi possível mover os dados existentes com segurança. Feche os programas que os utilizam ou escolha uma nova pasta vazia e tente novamente.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Configurações de captura de tela</value>
   </data>
@@ -13493,5 +13496,29 @@ Continuar para a página do projeto?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Desativar todos</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Esta é uma versão de manutenção offline. A verificação e a instalação de atualizações online estão desativadas.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Nenhuma nota de versão fornecida.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Baixando… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Iniciando o instalador…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>A instalação foi cancelada.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Não foi possível baixar ou verificar o instalador. Tente novamente mais tarde.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>Sobre esta versão</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>Sobre o projeto</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Verificando atualizações…</value>
   </data>
 </root>

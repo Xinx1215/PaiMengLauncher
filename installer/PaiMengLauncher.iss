@@ -1,10 +1,10 @@
 ﻿; 派蒙启动器 — Inno Setup 6 installer
 #define MyAppName "派蒙启动器"
 #define MyAppShortName "派蒙启动器"
-#define MyAppVersion "1.7.5.8"
+#define MyAppVersion "1.7.6.1"
 #define MyAppPublisher "派蒙启动器"
 #define MyAppExeName "PaiMengLauncher.exe"
-#define SourceDir "..\publish-v1758"
+#define SourceDir "..\publish-v1761"
 
 [Setup]
 AppId={{8D6E2A7C-6F71-4D6A-9A4F-3B5E7C1D2A10}
@@ -13,10 +13,10 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppComments=派蒙启动器 · 纯白主题原神启动器，离线精简版，数据独立保存。
-VersionInfoVersion=1.7.5.8
-VersionInfoTextVersion=1.7.5.8
+VersionInfoVersion=1.7.6.1
+VersionInfoTextVersion=1.7.6.1
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=1.7.5.8
+VersionInfoProductVersion=1.7.6.1
 VersionInfoDescription={#MyAppName} 安装程序
 VersionInfoCompany={#MyAppPublisher}
 DefaultDirName={autopf}\PaiMengLauncher
@@ -30,7 +30,7 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0.19041
 OutputDir=..\..
-OutputBaseFilename=派蒙启动器-安装器-v1.7.5.8
+OutputBaseFilename=派蒙启动器-安装器-v1.7.6.1
 UninstallDisplayName={#MyAppName}
 Compression=lzma2/max
 SolidCompression=yes

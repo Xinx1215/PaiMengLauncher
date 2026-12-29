@@ -60,6 +60,37 @@ public partial class MainViewModel
     }
 
     private DispatcherQueueTimer _bannerTimer;
+    private bool _isHomeViewLoaded;
+    private bool _isAppSuspended;
+
+    /// <summary>Called by MainPage Loaded/Unloaded. Rotation only runs while the home view is attached.</summary>
+    public void SetHomeViewLoaded(bool loaded)
+    {
+        _isHomeViewLoaded = loaded;
+        UpdateBannerRotation();
+    }
+
+    /// <summary>Called when the launcher is suspended to tray/minimized and when it is restored.</summary>
+    public void SetAppSuspended(bool suspended)
+    {
+        _isAppSuspended = suspended;
+        UpdateBannerRotation();
+    }
+
+    private void UpdateBannerRotation()
+    {
+        if (_bannerTimer == null) return;
+        var shouldRun = _isHomeViewLoaded && !_isAppSuspended &&
+                        Banners != null && Banners.Count > 1 && CurrentBanner != null;
+        if (shouldRun)
+        {
+            _bannerTimer.Start();
+        }
+        else
+        {
+            _bannerTimer.Stop();
+        }
+    }
 
     private BannerItem _currentBanner;
     public string CurrentDayText => DateTime.Now.Day.ToString();
@@ -82,7 +113,7 @@ public partial class MainViewModel
                 CurrentBanner = Banners[0];
             }
 
-            _bannerTimer?.Start();
+            UpdateBannerRotation();
 
             IsNewsLoaded = true;
             NotifyNewsEmptyStates();
@@ -145,7 +176,7 @@ public partial class MainViewModel
                                 if (Banners.Count > 0)
                                 {
                                     CurrentBanner = Banners[0];
-                                    _bannerTimer?.Start();
+                                    UpdateBannerRotation();
                                 }
                             }
                             catch (Exception ex)
@@ -178,7 +209,7 @@ public partial class MainViewModel
 
     private void RotateBanner()
     {
-        if (Banners == null || Banners.Count < 2) return;
+        if (!_isHomeViewLoaded || _isAppSuspended || Banners == null || Banners.Count < 2) return;
 
         if (CurrentBanner == null)
         {

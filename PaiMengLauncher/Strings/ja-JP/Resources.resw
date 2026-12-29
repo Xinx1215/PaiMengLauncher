@@ -316,6 +316,9 @@
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>保存先パスの設定を保存できませんでした（{0}）。対象のフォルダーが存在し、現在のアカウントに書き込み権限があることを確認してください。</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>既存のデータを安全に移動できませんでした。データを使用しているプログラムを閉じるか、新しい空のフォルダーを選んで再試行してください。</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>スクリーンショット設定</value>
   </data>
@@ -13495,5 +13498,29 @@ UID {1} 用の新しいデータアーカイブを作成しますか？</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>すべて無効</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>これはオフライン保守版です。オンラインでの更新確認とインストールは無効です。</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>リリースノートはありません。</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>ダウンロード中… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>インストーラーを起動しています…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>インストールをキャンセルしました。</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>インストーラーをダウンロードまたは検証できませんでした。後でもう一度お試しください。</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>このバージョンについて</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>プロジェクトについて</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>アップデートを確認しています…</value>
   </data>
 </root>

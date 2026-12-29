@@ -118,7 +118,8 @@ public sealed partial class GameUpdateService
     {
         ArgumentNullException.ThrowIfNull(currentScheme);
 
-        using var lease = await GameServerOperation.EnterAsync(gameDir, token, requireClosed: false)
+        // Applying an update, predownload or repair mutates files consumed by the game.
+        using var lease = await GameServerOperation.EnterAsync(gameDir, token, requireClosed: true)
             .ConfigureAwait(false);
         EnsureDirectoryPermissions(gameDir);
 
@@ -164,6 +165,9 @@ public sealed partial class GameUpdateService
         }
 
         log(string.Format("GameUpdate_PlanSummary".GetLocalized(), ToSizeString(downloadTotalBytes), targetBranch.Tag));
+
+        // The download/confirmation steps can take minutes; re-check immediately before the first game-file write.
+        await GameServerOperation.EnsureGameClosedAsync().ConfigureAwait(false);
 
         if (patchAssets.Count > 0)
         {

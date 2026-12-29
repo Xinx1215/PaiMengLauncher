@@ -100,7 +100,8 @@ public sealed class AuthTicketService : IAuthTicketService
             var response = await httpClient.SendAsync(httpRequest);
             var responseBody = await response.Content.ReadAsStringAsync();
 
-            DebugLog.Info("AuthTicketService", $"[AuthTicket] Response: {responseBody}");
+            // Never put the response body or ticket into logs, including Debug diagnostics.
+            DebugLog.Info("AuthTicketService", $"[AuthTicket] HTTP {(int)response.StatusCode} ({responseBody.Length} chars)");
 
             if (!response.IsSuccessStatusCode)
             {

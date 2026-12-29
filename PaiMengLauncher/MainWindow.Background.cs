@@ -144,6 +144,21 @@ public sealed partial class MainWindow
         }
     }
 
+    private async Task LoadWallpaperPageTransitionAsync()
+    {
+        try
+        {
+            var raw = await _localSettingsService.ReadSettingAsync(PaiMengLauncher.ViewModels.SettingsViewModel.DirectWallpaperPageSwitchSettingKey);
+            _useDirectWallpaperPageTransition = raw is bool flag
+                ? flag
+                : raw == null || !bool.TryParse(raw.ToString(), out var parsed) || parsed;
+        }
+        catch
+        {
+            _useDirectWallpaperPageTransition = true;
+        }
+    }
+
     private void ApplyDisplayedWallpaper(ImageSource imageSource)
     {
         if (_isExit) return;

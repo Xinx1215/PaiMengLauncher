@@ -3,6 +3,8 @@ Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
 Licensed under the MIT License.
 */
 
+using PaiMengLauncher.Models.App;
+
 namespace PaiMengLauncher.Contracts.Services
 {
     public interface IUpdateService
@@ -12,6 +14,9 @@ namespace PaiMengLauncher.Contracts.Services
         Task<UpdateProbeResult> ProbeUpdateAsync(CancellationToken cancellationToken = default);
 
         Task<string> GetUpdateAnnouncementUrlAsync();
+
+        Task<string> DownloadUpdateAsync(GithubReleaseUpdate update, IProgress<double>? progress = null,
+            CancellationToken cancellationToken = default);
     }
 
     public class UpdateCheckResult
@@ -45,6 +50,15 @@ namespace PaiMengLauncher.Contracts.Services
             get;
             set;
         } = string.Empty;
+
+        /// <summary>
+        /// Verified GitHub Release offer. Present only when ShouldShowUpdate is true.
+        /// </summary>
+        public GithubReleaseUpdate? AvailableUpdate
+        {
+            get;
+            set;
+        }
     }
 
     public class UpdateProbeResult

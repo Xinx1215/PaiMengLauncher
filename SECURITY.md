@@ -1,17 +1,67 @@
-# 安全说明 / Security Policy
+# Security Policy
 
-派蒙启动器是基于公开源码独立修改的第三方分支，原始上游作者与本仓库维护者均不保证快速响应、修复、发布或提供任何形式的安全背书。
+## Supported Versions
 
-## 报告问题
+PaiMengLauncher ships with a built-in updater. Only the most recent release
+receives security fixes. Before reporting a vulnerability, please update to
+the latest version and confirm the issue can still be reproduced.
 
-发现本仓库主程序代码中的安全问题时，请优先使用本仓库 GitHub 的私密漏洞报告功能（如果页面上可用），或先通过不包含利用细节的私信联系仓库维护者。不要在公开 Issue 中粘贴可用的访问令牌、Cookie、账号密码、加密密钥、真实账号数据或完整利用载荷。报告可包含：受影响版本、Windows 版本、复现条件、影响范围与最小证据。
+| Version | Supported          |
+| ------- | ------------------ |
+| latest  | :white_check_mark: |
+| older   | :x:                |
 
-由于这是个人维护的源码分支，确认、修复与披露时间取决于严重性和可复现程度，不构成服务等级承诺。依赖项或第三方插件的问题请同时反馈给对应项目。
+## Reporting a Vulnerability
 
-## 不要把上游当作本分支的支持渠道
+**Do NOT open a public GitHub issue for security problems.**
 
-本分支不是原 FufuLauncher 作者发布或维护的官方版本。原项目的签名、发布站点、赞助商或联系渠道不适用于本仓库，也不应把本分支的安全问题报告给无关第三方。
+Please report vulnerabilities privately to the maintainer:
 
-## 本地密钥
+- **Telegram:** [https://t.me/codecubist](https://t.me/codecubist)
 
-仓库不应包含维护者的私人签名密钥、GitHub 访问令牌、用户 Cookie 或真实账号配置。构建发布包时应自行生成或配置可信签名身份，并核对下载摘要与来源。
+If private vulnerability reporting is enabled on this repository, you may
+also use **Security → Report a vulnerability** on GitHub.
+
+### What to Include
+
+- The PaiMengLauncher version you are running
+- Your Windows version and build number (e.g. Windows 11 23H2, Build 22631)
+- Detailed steps to reproduce the issue, or a proof of concept
+- The potential impact (e.g. credential disclosure, arbitrary code
+  execution, privilege escalation)
+
+### What to Expect
+
+- Reports are reviewed on a **best-effort** basis. Whether a report is
+  accepted, declined, or deferred — and whether a fix is released — is
+  decided case by case, based on the severity and scope of the impact.
+  No guarantee of action or remediation is made.
+- There is no guaranteed response time.
+- Coordinated disclosure is appreciated: please refrain from making a
+  report public until it has been reviewed.
+- Credit in the release notes is possible but not guaranteed, and only if
+  you wish to be credited.
+
+## Scope
+
+In scope:
+
+- The PaiMengLauncher desktop application in this repository
+- The built-in update mechanism
+- Local storage and handling of account credentials and other sensitive data
+
+Out of scope:
+
+- Vulnerabilities in the game client itself — report them to the game vendor
+- Vulnerabilities in third-party dependencies — report them upstream, but
+  feel free to notify us as well
+- Issues in the injection module — report them to
+  [PaiMengLauncher.UnlockerIsland](https://github.com/FufuLauncher/FufuLauncher.UnlockerIsland)
+
+## Verifying Official Releases
+
+Official builds are code-signed courtesy of
+[SignPath](https://signpath.org). Always download PaiMengLauncher from the
+[Releases](https://github.com/FufuLauncher/FufuLauncher/releases) page or the
+official website, and treat unsigned or unexpectedly modified binaries as
+suspect.

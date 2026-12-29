@@ -1,4 +1,4 @@
-﻿/*
+/*
 Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
 Licensed under the MIT License.
 */
@@ -10,13 +10,14 @@ using PaiMengLauncher.Services;
 
 namespace PaiMengLauncher.ViewModels
 {
-    public partial class OtherViewModel : ObservableObject
+    public partial class OtherViewModel : ObservableObject, System.IDisposable
     {
         private readonly ILocalSettingsService _localSettingsService;
         private readonly IAutoClickerService _autoClickerService;
         private readonly Microsoft.UI.Dispatching.DispatcherQueue _dispatcherQueue;
         private bool _isInitializing;
         private bool _isReverting;
+        private int _isDisposed;
 
         public IRelayCommand OpenBrowserCommand
         {
@@ -84,6 +85,14 @@ namespace PaiMengLauncher.ViewModels
             _autoClickerService.IsEnabledChanged += AutoClickerService_IsEnabledChanged;
 
             LoadSettings();
+        }
+
+        // OtherViewModel is transient while IAutoClickerService is a singleton.
+        // Leaving the page must release this subscription so visited VMs can be collected.
+        public void Dispose()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
+            _autoClickerService.IsEnabledChanged -= AutoClickerService_IsEnabledChanged;
         }
     }
 }

@@ -113,6 +113,8 @@ namespace PaiMengLauncher.ViewModels
                 }
             });
 
+            // This VM is a singleton. Home visibility/suspension lifecycle controls banner rotation
+            // so hidden pages are collectible and the timer does not animate detached views.
             _bannerTimer = _dispatcherQueue.CreateTimer();
             _bannerTimer.Interval = TimeSpan.FromSeconds(5);
             _bannerTimer.Tick += (s, e) => RotateBanner();

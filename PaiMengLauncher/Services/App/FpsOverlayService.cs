@@ -205,8 +205,6 @@ namespace PaiMengLauncher.Services
 
         private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-        private WndProcDelegate _wndProcDelegate;
-
         private void Log(string message)
         {
             string formattedMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}";
@@ -522,15 +520,17 @@ namespace PaiMengLauncher.Services
             IntPtr hwnd = IntPtr.Zero;
             ushort atom = 0;
             var failed = false;
+            // Each render thread owns its callback root. The native window procedure remains valid
+            // until DestroyWindow/UnregisterClass have completed, even if a later run has started.
+            WndProcDelegate wndProc = WndProc;
             try
             {
-                _wndProcDelegate = WndProc;
                 brush = CreateSolidBrush(COLOR_KEY_BLACK);
                 WNDCLASSEX wndClass = new WNDCLASSEX
                 {
                     cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEX)),
                     style = 0x0003,
-                    lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProcDelegate),
+                    lpfnWndProc = Marshal.GetFunctionPointerForDelegate(wndProc),
                     hInstance = instance,
                     lpszClassName = className,
                     hbrBackground = brush
@@ -607,6 +607,7 @@ namespace PaiMengLauncher.Services
                 if (_overlayFonts.TryRemove(hwnd, out var fontToRelease)) DeleteObject(fontToRelease);
                 if (atom != 0) UnregisterClass(className, instance);
                 if (brush != IntPtr.Zero) DeleteObject(brush);
+                GC.KeepAlive(wndProc);
                 Log("Window Render Thread Exited.");
                 if (failed && IsCurrentRun(generation)) StopOverlay();
             }

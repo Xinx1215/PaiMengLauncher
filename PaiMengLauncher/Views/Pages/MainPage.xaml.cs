@@ -19,6 +19,7 @@ namespace PaiMengLauncher.Views;
 public sealed partial class MainPage : Page
 {
     private bool _isInitialized;
+    private bool _isViewModelAttached;
 
     public MainViewModel ViewModel
     {
@@ -37,14 +38,12 @@ public sealed partial class MainPage : Page
         InitializeComponent();
         InitializeOfficialHero();
 
-        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        Unloaded += (_, _) => DetachViewModel();
 
         Loaded += (_, _) =>
         {
             LaunchButtonOverlayBorder.Opacity = ViewModel.IsGameRunning ? 0.0 : 1.0;
         };
-
-        ViewModel.InfoCardToggledRequested += OnInfoCardToggledRequested;
 
         OpenLinkCommand = new XamlUICommand();
         OpenLinkCommand.ExecuteRequested += (sender, args) =>
@@ -58,6 +57,24 @@ public sealed partial class MainPage : Page
 
     #region 页面生命周期
 
+    private void AttachViewModel()
+    {
+        if (_isViewModelAttached) return;
+        _isViewModelAttached = true;
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.InfoCardToggledRequested += OnInfoCardToggledRequested;
+        ViewModel.SetHomeViewLoaded(true);
+    }
+
+    private void DetachViewModel()
+    {
+        if (!_isViewModelAttached) return;
+        _isViewModelAttached = false;
+        ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.InfoCardToggledRequested -= OnInfoCardToggledRequested;
+        ViewModel.SetHomeViewLoaded(false);
+    }
+
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
@@ -69,6 +86,7 @@ public sealed partial class MainPage : Page
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
+        AttachViewModel();
         EntranceStoryboard.Begin();
 
         InitializeBannerDisplay();

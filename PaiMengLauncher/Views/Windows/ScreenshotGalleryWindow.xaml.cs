@@ -176,13 +176,16 @@ public sealed partial class ScreenshotGalleryWindow : Window
             var folderGroup = new ScreenshotGroup { DateKey = group.Key };
             foreach (var (file, sourceLabel) in group)
             {
-                var bitmap = new BitmapImage(new Uri(file.FullName));
+                // Gallery tiles are 160 px. Decode only a small preview instead of every full-resolution screenshot;
+                // the detail viewer receives a separate full image when it is actually selected.
+                var bitmap = new BitmapImage { DecodePixelWidth = 240, UriSource = new Uri(file.FullName) };
                 var item = new ScreenshotItem
                 {
                     FilePath = file.FullName,
                     FileName = file.Name,
                     CreationTime = file.CreationTime,
                     ImageSource = bitmap,
+                    FullImageSource = new BitmapImage(new Uri(file.FullName)),
                     SourceLabel = sourceLabel
                 };
                 folderGroup.Items.Add(item);

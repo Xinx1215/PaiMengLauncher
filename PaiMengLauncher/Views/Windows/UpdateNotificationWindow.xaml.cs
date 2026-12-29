@@ -4,6 +4,7 @@ Licensed under the MIT License.
 */
 
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -17,6 +18,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
+using PaiMengLauncher.Models.App;
 
 namespace PaiMengLauncher.Views;
 
@@ -32,15 +34,21 @@ public sealed partial class UpdateNotificationWindow : WindowEx
 
     private readonly bool _isPreview;
     private readonly string _updateInfoUrl;
+    private readonly GithubReleaseUpdate? _updateOffer;
     private readonly CancellationTokenSource _loadCancellation = new();
+    private readonly CancellationTokenSource _downloadCancellation = new();
     private bool _initialHeightAdjustmentPending;
+    private bool _isDownloading;
+    private bool _isClosed;
 
-    public UpdateNotificationWindow(string updateInfoUrl, bool isPreview = false, bool showUpdateButton = true)
+    public UpdateNotificationWindow(string updateInfoUrl, bool isPreview = false, bool showUpdateButton = true,
+        GithubReleaseUpdate? updateOffer = null)
     {
         InitializeComponent();
 
         _isPreview = isPreview;
         _updateInfoUrl = updateInfoUrl;
+        _updateOffer = updateOffer;
 
         if (!showUpdateButton)
             UpdateFooter.Visibility = Visibility.Collapsed;
@@ -65,8 +73,117 @@ public sealed partial class UpdateNotificationWindow : WindowEx
         this.CenterOnScreen();
         SystemBackdrop = new DesktopAcrylicBackdrop();
         IsShownInSwitchers = true;
-        Closed += (_, _) => _loadCancellation.Cancel();
-        _ = LoadAnnouncementAsync();
+        Closed += (_, _) =>
+        {
+            _isClosed = true;
+            _loadCancellation.Cancel();
+            _downloadCancellation.Cancel();
+        };
+
+        if (_updateOffer != null)
+            LoadUpdateOffer();
+        else
+            _ = LoadAnnouncementAsync();
+    }
+
+    private void LoadUpdateOffer()
+    {
+        try
+        {
+            AnnouncementContent.Children.Clear();
+            AnnouncementContent.Children.Add(new TextBlock
+            {
+                Text = $"v{_updateOffer!.Version}",
+                FontFamily = (FontFamily)Application.Current.Resources["AppGlobalFont"],
+                FontSize = 26,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Margin = new Thickness(0, 0, 0, 14)
+            });
+
+            var sections = ExtractReleaseNoteSections(_updateOffer.ReleaseNotes);
+            if (sections.Count == 0)
+                sections.Add(new AnnouncementSection("UpdateNotification_NoReleaseNotes".GetLocalized(),
+                    "body", 16, TextAlignment.Left));
+
+            foreach (var section in sections)
+            {
+                AnnouncementContent.Children.Add(CreateAnnouncementTextBlock(
+                    section.Text, section,
+                    new Thickness(0, section.Tag.StartsWith("h", StringComparison.Ordinal) ? 18 : 0, 0, 8)));
+            }
+
+            _initialHeightAdjustmentPending = true;
+            StatusPanel.Visibility = Visibility.Collapsed;
+            AnnouncementScrollViewer.Visibility = Visibility.Visible;
+            DispatcherQueue.TryEnqueue(() => TryAdjustInitialHeight(AnnouncementContent.ActualHeight));
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("UpdateNotificationWindow", $"[GitHubUpdate] Failed to render release notes: {ex.Message}");
+            LoadingRing.IsActive = false;
+            LoadingRing.Visibility = Visibility.Collapsed;
+            StatusText.Text = "GameAnnouncement_NoContent".GetLocalized();
+            RetryButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static List<AnnouncementSection> ExtractReleaseNoteSections(string? markdown)
+    {
+        var sections = new List<AnnouncementSection>();
+        if (string.IsNullOrWhiteSpace(markdown))
+            return sections;
+
+        var normalized = markdown.Replace("\r\n", "\n").Replace('\r', '\n');
+        foreach (var rawLine in normalized.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith("```", StringComparison.Ordinal) ||
+                Regex.IsMatch(line, @"^\|?\s*:?-{3,}"))
+                continue;
+
+            var tag = "body";
+            var fontSize = 16d;
+            string content;
+            var heading = Regex.Match(line, @"^(#{1,6})\s+(.+)$");
+            if (heading.Success)
+            {
+                var level = heading.Groups[1].Value.Length;
+                tag = "h3";
+                fontSize = level <= 2 ? 22 : level == 3 ? 19 : 17;
+                content = CleanInlineMarkdown(heading.Groups[2].Value);
+            }
+            else
+            {
+                var bullet = Regex.Match(line, @"^[-*+]\s+(.+)$");
+                if (bullet.Success)
+                    content = "• " + CleanInlineMarkdown(bullet.Groups[1].Value);
+                else if (line.StartsWith("> ", StringComparison.Ordinal))
+                    content = CleanInlineMarkdown(line[2..]);
+                else
+                    content = CleanInlineMarkdown(line);
+            }
+
+            if (!string.IsNullOrWhiteSpace(content))
+                sections.Add(new AnnouncementSection(content, tag, fontSize, TextAlignment.Left));
+        }
+
+        return sections;
+    }
+
+    private static string CleanInlineMarkdown(string text)
+    {
+        text = Regex.Replace(text, @"!\[([^\]]*)\]\(([^)]+)\)",
+            match => string.IsNullOrWhiteSpace(match.Groups[1].Value)
+                ? match.Groups[2].Value
+                : match.Groups[1].Value + " (" + match.Groups[2].Value + ")");
+        text = Regex.Replace(text, @"\[([^\]]+)\]\(([^)]+)\)",
+            match => match.Groups[1].Value + " (" + match.Groups[2].Value + ")");
+        text = Regex.Replace(text, @"<[^>]+>", string.Empty);
+        text = text.Replace("**", string.Empty).Replace("__", string.Empty)
+            .Replace("~~", string.Empty).Replace("`", string.Empty);
+        return WebUtility.HtmlDecode(text).Trim();
     }
 
     private async Task LoadAnnouncementAsync()
@@ -438,17 +555,79 @@ public sealed partial class UpdateNotificationWindow : WindowEx
 
     private async void OnUpdateBtnClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button) button.IsEnabled = false;
-        if (await LaunchUpdaterAsync(_isPreview))
+        if (_isDownloading || _isClosed)
+            return;
+
+        if (_updateOffer == null)
+        {
             Close();
-        else if (sender is Button retryButton)
-            retryButton.IsEnabled = true;
+            return;
+        }
+
+        _isDownloading = true;
+        UpdateNowButton.IsEnabled = false;
+        UpdateNowButton.Content = string.Format("UpdateNotification_Downloading_Format".GetLocalized(), 0);
+        UpdateActionStatusText.Visibility = Visibility.Collapsed;
+
+        var progress = new Progress<double>(value =>
+        {
+            var percent = Math.Clamp((int)Math.Round(value * 100), 0, 100);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_isClosed || !_isDownloading)
+                    return;
+                UpdateNowButton.Content =
+                    string.Format("UpdateNotification_Downloading_Format".GetLocalized(), percent);
+            });
+        });
+
+        try
+        {
+            var updateService = App.GetService<IUpdateService>();
+            var installerPath = await updateService.DownloadUpdateAsync(
+                _updateOffer, progress, _downloadCancellation.Token);
+            if (_isClosed)
+                return;
+
+            UpdateActionStatusText.Text = "UpdateNotification_LaunchingInstaller".GetLocalized();
+            UpdateActionStatusText.Visibility = Visibility.Visible;
+            var started = Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            if (started == null)
+                throw new InvalidOperationException("The verified installer process could not be started.");
+
+            Close();
+        }
+        catch (OperationCanceledException) when (_downloadCancellation.IsCancellationRequested)
+        {
+            // The prompt window was closed while downloading.
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            if (!_isClosed)
+                ResetUpdateButton("UpdateNotification_InstallCancelled".GetLocalized());
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("UpdateNotificationWindow", $"[GitHubUpdate] Download or launch failed: {ex.Message}");
+            if (!_isClosed)
+                ResetUpdateButton("UpdateNotification_UpdateFailed".GetLocalized());
+        }
+        finally
+        {
+            _isDownloading = false;
+        }
     }
 
-    private Task<bool> LaunchUpdaterAsync(bool isPreview)
+    private void ResetUpdateButton(string status)
     {
-        // There is no updater in the offline distribution. Never start a process,
-        // request elevation, or contact a CDN from this window.
-        return Task.FromResult(false);
+        UpdateNowButton.Content = "UpdateNotification_UpdateNow".GetLocalized();
+        UpdateNowButton.IsEnabled = true;
+        UpdateActionStatusText.Text = status;
+        UpdateActionStatusText.Visibility = Visibility.Visible;
     }
 }

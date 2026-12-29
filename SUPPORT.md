@@ -1,9 +1,22 @@
-# 支持与反馈
+# Support
 
-这是一个个人独立维护的开源源码分支，请通过本仓库的 Issues 反馈与当前源码相关的问题。提问前先查看 [README.md](README.md) 与 [源码说明.md](源码说明.md)，并确认问题能由当前仓库源码复现。
+## Documentation First
 
-提交日志或截图前，请删除个人路径、账号名称、UID、Cookie、令牌、机器码以及可能敏感的游戏账号信息。安全问题的处理方式见 [SECURITY.md](SECURITY.md)。
+Before asking for help, please check the official documentation:
+**[https://fu1.fun/docs](https://fu1.fun/docs)**
 
-原 FufuLauncher 项目的官方网站、文档站、赞助商、作者私信与Telegram渠道由原项目独立运营，不是本分支的支持渠道；本分支也不声称继承其官方发布或代码签名服务。
+It contains documentation and tutorials covering almost everything, with
+detailed categories and full search — most questions can be answered there.
 
-维护者按可用时间处理反馈，不承诺固定响应时间或兼容所有版本、所有第三方插件或所有游戏版本。
+## Still Need Help?
+
+- **Found a bug?** Open an issue using the *Bug Report* template:
+  [Issues](https://github.com/FufuLauncher/FufuLauncher/issues/new/choose)
+  Please make sure you are on the latest version first.
+- **Have a suggestion or feature request?** Use the *Suggestions & Feature
+  Requests* template on the same page.
+
+## Security Issues
+
+Do not report security vulnerabilities through public issues or the
+documentation site. See [SECURITY.md](SECURITY.md) instead.

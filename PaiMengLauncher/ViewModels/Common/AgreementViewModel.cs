@@ -308,7 +308,15 @@ This agreement may be updated with new releases. Material changes will be presen
                     return false;
                 }
 
-                Helpers.AppPaths.SaveCustomPaths(DataPath, CachePath);
+                if (!Helpers.AppPaths.SaveCustomPaths(DataPath, CachePath))
+                {
+                    PathError = string.Format("StoragePath_Error_SaveFailed".GetLocalized(),
+                        "StoragePath_Error_MigrationActive".GetLocalized());
+                    return false;
+                }
+
+                DataPath = Helpers.AppPaths.DataDir;
+                CachePath = Helpers.AppPaths.CacheDir;
                 Helpers.AppPaths.FinalizeFirstRun();
 
                 await TelemetryOptIn.SaveUserChoiceAsync(_localSettingsService, IsTelemetryEnabled);

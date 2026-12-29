@@ -316,6 +316,9 @@
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>儲存路徑設定未能儲存（{0}）。請確認目標資料夾存在，且目前帳戶對其具有寫入權限。</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>無法安全遷移原有資料。請關閉佔用資料的程式，或選擇新的空資料夾後重試。</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>螢幕截圖設定</value>
   </data>
@@ -14115,5 +14118,29 @@ UIGF v4.x/3.0/2.x</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>全部停用</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>目前為離線維護版，不連網檢查或安裝更新。</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>暫無更新說明。</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>正在下載… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>正在啟動安裝程式…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>已取消安裝。</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>下載或驗證安裝程式失敗，請稍後重試。</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>關於版本</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>關於專案</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>正在檢查更新…</value>
   </data>
 </root>

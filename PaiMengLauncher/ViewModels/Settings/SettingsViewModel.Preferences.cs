@@ -152,6 +152,7 @@ public partial class SettingsViewModel
     {
         await LoadOfficialWallpaperAutoRotateAsync();
         await LoadWallpaperOnOtherPagesAsync();
+        await LoadDirectWallpaperPageSwitchAsync();
 
         var serverJson = await _localSettingsService.ReadSettingAsync(LocalSettingsService.BackgroundServerKey);
         SelectedServer = (ServerType)(serverJson != null ? Convert.ToInt32(serverJson) : 0);

@@ -171,6 +171,9 @@
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Không thể lưu cài đặt đường dẫn lưu trữ ({0}). Hãy đảm bảo thư mục đích tồn tại và tài khoản hiện tại có quyền ghi.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Không thể di chuyển dữ liệu hiện có một cách an toàn. Hãy đóng các chương trình đang sử dụng dữ liệu hoặc chọn một thư mục trống mới rồi thử lại.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Cài đặt chụp màn hình</value>
   </data>
@@ -14424,5 +14427,29 @@ Tiếp tục truy cập trang dự án?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Tắt tất cả</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Đây là bản bảo trì ngoại tuyến. Tính năng kiểm tra và cài đặt cập nhật trực tuyến đã tắt.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Không có ghi chú phát hành.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Đang tải xuống… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Đang khởi chạy trình cài đặt…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Đã hủy cài đặt.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Không thể tải xuống hoặc xác minh trình cài đặt. Vui lòng thử lại sau.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>Giới thiệu phiên bản</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>Giới thiệu dự án</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Đang kiểm tra bản cập nhật…</value>
   </data>
 </root>

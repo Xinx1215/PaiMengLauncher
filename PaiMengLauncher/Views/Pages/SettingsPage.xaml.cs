@@ -4,7 +4,10 @@ Licensed under the MIT License.
 */
 
 using System.Diagnostics;
+using CommunityToolkit.Mvvm.Messaging;
+using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
+using PaiMengLauncher.Messages;
 using PaiMengLauncher.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -41,6 +44,7 @@ public sealed partial class SettingsPage : Page
     private DispatcherTimer? _highlightTimer;
 
     private bool _isRecordingHotkey;
+    private bool _isCheckingForUpdates;
 
     #endregion
 
@@ -49,6 +53,76 @@ public sealed partial class SettingsPage : Page
     public SettingsViewModel ViewModel
     {
         get;
+    }
+
+    public string AppVersionText => string.Format("AppVersionFormat".GetLocalized(), AppVersionHelper.FullVersion);
+
+    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (_isCheckingForUpdates) return;
+
+        _isCheckingForUpdates = true;
+        CheckUpdateButton.IsEnabled = false;
+        ShowUpdateCheckStatus("UpdateService_Checking".GetLocalized());
+        try
+        {
+            var result = await App.GetService<IUpdateService>().CheckUpdateAsync();
+            var succeeded = !string.IsNullOrWhiteSpace(result.ServerVersion);
+            var message = (result.ShouldShowUpdate
+                ? "UpdateService_NewVersionFound"
+                : succeeded ? "UpdateService_UpToDate" : "UpdateService_Unreachable").GetLocalized();
+
+            ShowUpdateCheckStatus(message);
+            if (result.ShouldShowUpdate && result.AvailableUpdate != null)
+            {
+                if (Application.Current is App app)
+                    app.ShowUpdateOfferIfAvailable(result);
+                return;
+            }
+
+            WeakReferenceMessenger.Default.Send(new NotificationMessage(
+                "SectionUpdate".GetLocalized(),
+                message,
+                succeeded ? NotificationType.Information : NotificationType.Warning,
+                5000));
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("SettingsPage", $"Manual update check failed: {ex.Message}");
+            var message = string.Format("UpdateService_CheckFailed_Format".GetLocalized(), ex.Message);
+            ShowUpdateCheckStatus(message);
+            WeakReferenceMessenger.Default.Send(new NotificationMessage(
+                "SectionUpdate".GetLocalized(),
+                message,
+                NotificationType.Warning,
+                5000));
+        }
+        finally
+        {
+            _isCheckingForUpdates = false;
+            CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowUpdateCheckStatus(string message)
+    {
+        UpdateCheckStatusText.Text = message;
+        UpdateCheckStatusText.Visibility = Visibility.Visible;
+    }
+
+    private async void OnAboutProjectClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/Xinx1215/PaiMengLauncher")))
+            {
+                DebugLog.Info("SettingsPage", "Opening the project page was not completed by the system.");
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("SettingsPage", $"Failed to open the project page: {ex.Message}");
+        }
     }
 
     public SettingsPage()

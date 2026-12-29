@@ -52,6 +52,7 @@ public partial class App
                         await SetDefaultThemeAsync();
                         _ = Task.Run(RegisterOrUpdateDeviceFingerprintAsync);
                         (MainWindow as MainWindow)?.StartMiyousheShopPlans();
+                        EnsureAutomaticUpdateCheckStarted();
                     });
                 });
             }
@@ -105,6 +106,8 @@ public partial class App
                 _ = Task.Run(RegisterOrUpdateDeviceFingerprintAsync);
 
                 (MainWindow as MainWindow)?.StartMiyousheShopPlans();
+
+                EnsureAutomaticUpdateCheckStarted();
 
                 _ = Task.Run(PlayStartupSoundDelayedAsync);
 

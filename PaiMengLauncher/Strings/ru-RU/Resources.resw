@@ -316,6 +316,9 @@
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Не удалось сохранить настройку пути хранения ({0}). Убедитесь, что целевая папка существует и у текущей учётной записи есть права на запись в неё.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Не удалось безопасно переместить существующие данные. Закройте использующие их программы или выберите новую пустую папку и повторите попытку.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Настройки скриншотов</value>
   </data>
@@ -13493,5 +13496,29 @@ UIGF v4.x/3.0/2.x</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Отключить все</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Это офлайн-версия с техническим обслуживанием. Проверка и установка обновлений через Интернет отключены.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Примечания к выпуску не указаны.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Загрузка… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Запуск установщика…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Установка отменена.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Не удалось скачать или проверить установщик. Повторите попытку позже.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>О версии</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>О проекте</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Проверка обновлений…</value>
   </data>
 </root>

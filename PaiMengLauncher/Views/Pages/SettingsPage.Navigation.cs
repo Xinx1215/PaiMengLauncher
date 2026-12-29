@@ -76,7 +76,12 @@ public sealed partial class SettingsPage
         double anchor = scrollViewer.Padding.Top + 1;
         var visibleTag = (string?)null;
 
-        foreach (var tag in _sectionTags)
+        if (scrollViewer.ScrollableHeight > 1 &&
+            scrollViewer.ScrollableHeight - scrollViewer.VerticalOffset <= 2)
+        {
+            visibleTag = SettingsSectionIds.About;
+        }
+        else foreach (var tag in _sectionTags)
         {
             var element = FindName(tag) as FrameworkElement;
             if (element == null) continue;

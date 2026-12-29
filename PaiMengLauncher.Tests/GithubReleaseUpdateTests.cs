@@ -1,0 +1,283 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using PaiMengLauncher.Models.App;
+using PaiMengLauncher.Services;
+using Xunit;
+
+namespace PaiMengLauncher.Tests;
+
+public sealed class GithubReleaseUpdateTests
+{
+    private const string Version = "1.7.6.0";
+    private const string InstallerName = "PaiMeng_Setup_v1.7.6.0.exe";
+    private const string DownloadUrl =
+        "https://github.com/Xinx1215/PaiMengLauncher/releases/download/v1.7.6.0/PaiMeng_Setup_v1.7.6.0.exe";
+    private static readonly byte[] Payload = Encoding.UTF8.GetBytes("verified pai-meng installer payload");
+
+    [Theory]
+    [InlineData("v1.7.6.0", "1.7.6.0")]
+    [InlineData("1.7.6", "1.7.6.0")]
+    [InlineData("V2.0", "2.0.0.0")]
+    public void StableVersionParsingNormalizesComponents(string input, string expected)
+    {
+        Assert.True(GithubReleaseUpdatePolicy.TryParseStableVersion(input, out var version));
+        Assert.Equal(expected, GithubReleaseUpdatePolicy.FormatVersion(version));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("v1.7.6-beta")]
+    [InlineData("v1.7.6.0+meta")]
+    [InlineData("v1.a.0.0")]
+    [InlineData("1.2.3.4.5")]
+    [InlineData("v-1.0.0.0")]
+    public void UnstableOrMalformedVersionsAreRejected(string input)
+    {
+        Assert.False(GithubReleaseUpdatePolicy.TryParseStableVersion(input, out _));
+    }
+
+    [Fact]
+    public void NewerVersionComparisonUsesAllComponents()
+    {
+        Assert.True(GithubReleaseUpdatePolicy.IsNewerVersion("1.7.6.0", "1.7.5.10"));
+        Assert.True(GithubReleaseUpdatePolicy.IsNewerVersion("1.8", "1.7.9.9"));
+        Assert.False(GithubReleaseUpdatePolicy.IsNewerVersion("1.7.5.9", "1.7.5.10"));
+        Assert.False(GithubReleaseUpdatePolicy.IsNewerVersion("1.7.6.0", "1.7.6"));
+        Assert.False(GithubReleaseUpdatePolicy.IsNewerVersion("invalid", "1.7.5.9"));
+    }
+
+    [Fact]
+    public void PolicyParsesNotesAndSelectsTheVerifiableInstaller()
+    {
+        var digest = Digest(Payload);
+        var json = BuildReleaseJson(digest: digest, extraAssets:
+        [
+            new Dictionary<string, object?>
+            {
+                ["name"] = "notes.zip", ["size"] = 123L, ["digest"] = digest,
+                ["browser_download_url"] = "https://github.com/Xinx1215/PaiMengLauncher/releases/download/v1.7.6.0/notes.zip"
+            },
+            new Dictionary<string, object?>
+            {
+                ["name"] = "PaiMeng_Setup_v1.7.5.10.exe", ["size"] = Payload.Length, ["digest"] = digest,
+                ["browser_download_url"] = "https://github.com/Xinx1215/PaiMengLauncher/releases/download/v1.7.6.0/PaiMeng_Setup_v1.7.5.10.exe"
+            }
+        ]);
+
+        var update = GithubReleaseUpdatePolicy.ParseLatestRelease(json);
+
+        Assert.Equal("v1.7.6.0", update.Tag);
+        Assert.Equal(Version, update.Version);
+        Assert.Equal("PaiMeng Launcher 1.7.6.0", update.ReleaseName);
+        Assert.Equal("## 更新内容\n- 修复若干问题", update.ReleaseNotes);
+        Assert.Equal(InstallerName, update.InstallerName);
+        Assert.Equal(digest, update.Sha256);
+        Assert.Equal(Payload.Length, update.InstallerSize);
+        Assert.Equal(DownloadUrl, update.DownloadUrl);
+        Assert.NotNull(update.PublishedAt);
+    }
+
+    [Fact]
+    public void PolicyRejectsDraftPrereleaseMissingDigestAndUntrustedUrls()
+    {
+        var cases = new Func<string>[]
+        {
+            () => BuildReleaseJson(draft: true),
+            () => BuildReleaseJson(prerelease: true),
+            () => BuildReleaseJson(omitDigest: true),
+            () => BuildReleaseJson(digest: "sha256:1234"),
+            () => BuildReleaseJson(downloadUrl: DownloadUrl.Replace("github.com", "evil.example")),
+            () => BuildReleaseJson(downloadUrl: DownloadUrl.Replace("/Xinx1215/", "/Other/")),
+            () => BuildReleaseJson(assetName: "PaiMeng_Setup_v1.7.5.10.exe"),
+            () => BuildReleaseJson(assetName: "notes.zip"),
+            () => BuildReleaseJson().Replace("https://github.com/Xinx1215/PaiMengLauncher/releases/tag/v1.7.6.0",
+                "http://github.com/Xinx1215/PaiMengLauncher/releases/tag/v1.7.6.0")
+        };
+
+        foreach (var invalidJson in cases)
+            Assert.Throws<InvalidDataException>(() => GithubReleaseUpdatePolicy.ParseLatestRelease(invalidJson()));
+    }
+
+    [Fact]
+    public async Task ClientRequestsOnlyTheOfficialLatestReleaseEndpoint()
+    {
+        var handler = new StubHandler(request =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal(GithubReleaseUpdatePolicy.LatestReleaseApiUrl, request.RequestUri!.AbsoluteUri);
+            Assert.Equal("PaiMengLauncher/1.7.6.0", request.Headers.UserAgent.ToString());
+            Assert.Contains("application/vnd.github+json", request.Headers.Accept.ToString());
+            Assert.Equal("2022-11-28", Assert.Single(request.Headers.GetValues("X-GitHub-Api-Version")));
+            return JsonResponse(BuildReleaseJson());
+        });
+        using var httpClient = new HttpClient(handler);
+        var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0");
+
+        var update = await client.FetchLatestReleaseAsync();
+
+        Assert.Equal(Version, update.Version);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task DownloadStreamsVerifiesSha256ReportsProgressAndReusesVerifiedFile()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var digest = Digest(Payload);
+            var json = BuildReleaseJson(digest: digest);
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(json);
+            var handler = new StubHandler(request =>
+            {
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.Equal(update.DownloadUrl, request.RequestUri!.AbsoluteUri);
+                return BinaryResponse(Payload);
+            });
+            using var httpClient = new HttpClient(handler);
+            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0");
+            var progress = new InlineProgress();
+
+            var path = await client.DownloadInstallerAsync(update, root, progress);
+
+            Assert.Equal(Path.Combine(root, InstallerName), path);
+            Assert.Equal(Payload, await File.ReadAllBytesAsync(path));
+            Assert.Equal(1d, progress.Values[^1]);
+            Assert.All(progress.Values, value => Assert.InRange(value, 0d, 1d));
+            Assert.Equal(1, handler.RequestCount);
+            Assert.False(File.Exists(path + ".part"));
+
+            progress.Values.Clear();
+            var cachedPath = await client.DownloadInstallerAsync(update, root, progress);
+
+            Assert.Equal(path, cachedPath);
+            Assert.Equal(1, handler.RequestCount);
+            Assert.Equal(new[] { 1d }, progress.Values);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task DownloadRejectsWrongDigestWithoutLeavingInstallerOrPartial()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(BuildReleaseJson(digest: new string('0', 64)));
+            var handler = new StubHandler(_ => BinaryResponse(Payload));
+            using var httpClient = new HttpClient(handler);
+            var client = new GithubReleaseClient(httpClient, httpClient, "PaiMengLauncher/1.7.6.0");
+
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                client.DownloadInstallerAsync(update, root));
+
+            Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+            Assert.Equal(1, handler.RequestCount);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RunnerChecksImmediatelyThenRepeatsAtIntervalUntilCancelled()
+    {
+        var calls = 0;
+        var timestamps = new ConcurrentQueue<long>();
+        var stopwatch = Stopwatch.StartNew();
+        using var cts = new CancellationTokenSource();
+        var runner = new PeriodicUpdateCheckRunner(_ =>
+        {
+            timestamps.Enqueue(stopwatch.ElapsedMilliseconds);
+            if (Interlocked.Increment(ref calls) == 3)
+                cts.Cancel();
+            return Task.CompletedTask;
+        }, TimeSpan.FromMilliseconds(120));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(cts.Token));
+
+        var measured = timestamps.ToArray();
+        Assert.Equal(3, measured.Length);
+        Assert.True(measured[0] < 100);
+        Assert.True(measured[1] - measured[0] >= 80);
+        Assert.True(measured[2] - measured[1] >= 80);
+    }
+
+    private static string BuildReleaseJson(bool draft = false, bool prerelease = false, string? digest = null,
+        string? downloadUrl = null, string? assetName = null, IEnumerable<Dictionary<string, object?>>? extraAssets = null,
+        bool omitDigest = false)
+    {
+        assetName ??= InstallerName;
+        digest ??= Digest(Payload);
+        if (!digest.StartsWith("sha256:", StringComparison.Ordinal))
+            digest = "sha256:" + digest;
+        var asset = new Dictionary<string, object?>
+        {
+            ["name"] = assetName,
+            ["size"] = (long)Payload.Length,
+            ["digest"] = digest,
+            ["browser_download_url"] = downloadUrl ?? DownloadUrl
+        };
+        if (omitDigest)
+            asset.Remove("digest");
+        var assets = new List<Dictionary<string, object?>> { asset };
+        if (extraAssets != null)
+            assets.AddRange(extraAssets);
+
+        return JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["tag_name"] = "v" + Version,
+            ["name"] = "PaiMeng Launcher 1.7.6.0",
+            ["body"] = "## 更新内容\n- 修复若干问题",
+            ["html_url"] = "https://github.com/Xinx1215/PaiMengLauncher/releases/tag/v1.7.6.0",
+            ["published_at"] = "2026-12-29T00:00:00Z",
+            ["draft"] = draft,
+            ["prerelease"] = prerelease,
+            ["assets"] = assets
+        });
+    }
+
+    private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage BinaryResponse(byte[] payload) => new(HttpStatusCode.OK)
+    {
+        Content = new ByteArrayContent(payload)
+    };
+
+    private static string CreateTemporaryDirectory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "paimeng-update-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    private sealed class InlineProgress : IProgress<double>
+    {
+        public List<double> Values { get; } = [];
+        public void Report(double value) => Values.Add(value);
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            RequestCount++;
+            return Task.FromResult(responder(request));
+        }
+    }
+}

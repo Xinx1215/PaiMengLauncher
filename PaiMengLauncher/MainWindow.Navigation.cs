@@ -1,4 +1,4 @@
-﻿/*
+/*
 Copyright (c) PaiMengLauncher Dev Team. All rights reserved.
 Licensed under the MIT License.
 */
@@ -70,6 +70,7 @@ public sealed partial class MainWindow
             await LoadAcrylicOverlaySettingAsync();
             await LoadPageOverlayOpacitySettingAsync();
             await LoadWallpaperOnOtherPagesAsync();
+            await LoadWallpaperPageTransitionAsync();
             await LoadHamburgerButtonSettingAsync();
             await LoadAndApplyAcrylicSettingAsync();
             _ = LoadGlobalBackgroundAsync();
@@ -299,6 +300,18 @@ public sealed partial class MainWindow
             _ => null
         };
 
+        var isMainPage = pageType == typeof(Views.MainPage);
+        if (!isMainPage && pageType != null && _isWallpaperOnOtherPagesEnabled &&
+            _useDirectWallpaperPageTransition && _displayedWallpaperSource != null)
+        {
+            // 页面退出动画会先让当前页变透明。先把同一张壁纸完整铺到最底层，
+            // 不要让尚未启动的滑入动画把真正的背景留在窗口底色之外。
+            _pageOverlayStoryboard?.Stop();
+            OverlayTranslate.Y = 0;
+            PageBackgroundOverlay.Opacity = _isPageOverlaySemiTransparent ? _pageOverlayTargetOpacity : 1.0;
+            _isOverlayShown = true;
+        }
+
         if (pageType != null && ContentFrame.CurrentSourcePageType != pageType)
         {
             if (ContentFrame.Content is Page currentPage)
@@ -322,8 +335,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var isMainPage = pageType == typeof(Views.MainPage);
-            UpdatePageOverlayState(isMainPage);
+            UpdatePageOverlayState(ContentFrame.Content?.GetType() == typeof(Views.MainPage));
 
             if (isMainPage)
             {
@@ -643,6 +655,12 @@ public sealed partial class MainWindow
 
     public void NavigateHomeFromPluginSettings() => NavigateToPage(HomeNavTag);
 
+    private void RefreshPageOverlayForCurrentContent()
+    {
+        if (_isExit || ContentFrame == null) return;
+        UpdatePageOverlayState(ContentFrame.Content?.GetType() == typeof(Views.MainPage));
+    }
+
     private void UpdatePageOverlayState(bool isMainPage)
     {
         try
@@ -681,6 +699,14 @@ public sealed partial class MainWindow
                 sb.Begin();
 
                 _isOverlayShown = false;
+            }
+            else if (shouldShowOverlay && _useDirectWallpaperPageTransition)
+            {
+                // 用户选择直接显示：取消可能仍在运行的退场动画，立即提交最终状态。
+                _pageOverlayStoryboard?.Stop();
+                OverlayTranslate.Y = 0;
+                PageBackgroundOverlay.Opacity = targetOpacity;
+                _isOverlayShown = true;
             }
             else if (shouldShowOverlay && !_isOverlayShown)
             {

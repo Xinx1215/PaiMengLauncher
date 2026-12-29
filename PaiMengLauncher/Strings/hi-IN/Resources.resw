@@ -159,6 +159,9 @@
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>संग्रहण पथ की सेटिंग सहेजी नहीं जा सकी ({0})। जाँचें कि लक्ष्य फ़ोल्डर मौजूद है और वर्तमान खाते के पास उस पर लेखन अनुमति है।</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>मौजूदा डेटा को सुरक्षित रूप से स्थानांतरित नहीं किया जा सका। उस डेटा का उपयोग कर रहे प्रोग्राम बंद करें, या नया खाली फ़ोल्डर चुनकर फिर से प्रयास करें।</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>स्क्रीनशॉट सेटिंग्स</value>
   </data>
@@ -13487,5 +13490,29 @@ Bilibili समर्थित; Miyoushe लॉगिन आवश्यक न�
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>सभी अक्षम करें</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>यह एक ऑफ़लाइन रखरखाव बिल्ड है। ऑनलाइन अपडेट जाँच और इंस्टॉलेशन अक्षम हैं।</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>कोई रिलीज़ नोट्स नहीं दिए गए।</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>डाउनलोड हो रहा है… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>इंस्टॉलर शुरू किया जा रहा है…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>इंस्टॉलेशन रद्द कर दिया गया।</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>इंस्टॉलर डाउनलोड या सत्यापित नहीं किया जा सका। कृपया बाद में पुनः प्रयास करें।</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>इस संस्करण के बारे में</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>परियोजना के बारे में</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>अपडेट की जाँच की जा रही है…</value>
   </data>
 </root>

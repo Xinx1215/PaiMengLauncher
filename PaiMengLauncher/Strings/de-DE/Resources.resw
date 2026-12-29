@@ -316,6 +316,9 @@ Wenn du fortfährst, wird diese Warnung ignoriert und der Hash dieser Vorgabe au
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Die Einstellung für den Speicherpfad konnte nicht gespeichert werden ({0}). Prüfen Sie, ob der Zielordner vorhanden ist und das aktuelle Konto Schreibrechte dafür besitzt.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Die vorhandenen Daten konnten nicht sicher verschoben werden. Schließen Sie Programme, die die Daten verwenden, oder wählen Sie einen neuen leeren Ordner und versuchen Sie es erneut.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Screenshot-Einstellungen</value>
   </data>
@@ -13493,5 +13496,29 @@ Zur Projektseite fortfahren?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Alle deaktivieren</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Dies ist eine Offline-Wartungsversion. Online-Updateprüfung und Installation sind deaktiviert.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Keine Versionshinweise vorhanden.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Wird heruntergeladen… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Installationsprogramm wird gestartet…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Die Installation wurde abgebrochen.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Das Installationsprogramm konnte nicht heruntergeladen oder überprüft werden. Bitte später erneut versuchen.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>Über diese Version</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>Über das Projekt</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Es wird nach Updates gesucht…</value>
   </data>
 </root>

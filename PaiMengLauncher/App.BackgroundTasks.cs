@@ -7,6 +7,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.Messaging;
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
+using PaiMengLauncher.Services;
 using PaiMengLauncher.Services.UID;
 using PaiMengLauncher.Views;
 using Windows.Media.Core;
@@ -23,6 +24,9 @@ public partial class App
 
     private const uint MB_YESNO = 0x00000004;
     private const int IDYES = 6;
+    private static readonly TimeSpan AutomaticUpdateCheckInterval = TimeSpan.FromMinutes(30);
+    private int _automaticUpdateCheckStarted;
+    private WeakReference<UpdateNotificationWindow>? _activeUpdateWindow;
 
 
     private async Task<IReadOnlyList<string>> LoadUidLookupAsync()
@@ -172,27 +176,30 @@ public partial class App
         }
     }
 
-    private async Task RunStartupUpdateCheckAsync()
+    private void EnsureAutomaticUpdateCheckStarted()
+    {
+        if (Interlocked.Exchange(ref _automaticUpdateCheckStarted, 1) != 0)
+            return;
+
+        _ = Task.Run(RunAutomaticUpdateCheckLoopAsync);
+    }
+
+    private async Task RunAutomaticUpdateCheckLoopAsync()
     {
         try
         {
+            // Let the main window finish its first render before the startup request.
+            await Task.Delay(500).ConfigureAwait(false);
             DebugLog.Info("App.BackgroundTasks",
-                "[Background] Background tasks started, waiting for main window render...");
-            await Task.Delay(500);
-
-            DebugLog.Info("App.BackgroundTasks", "[Background] Preparing to dispatch to UI thread...");
-
-            await _mainDispatcherQueue.EnqueueAsync(async () =>
-            {
-                DebugLog.Info("App.BackgroundTasks", "[Background] Already on UI thread, running update check...");
-                await CheckAndShowUpdateWindowAsync();
-            });
+                "[Update] GitHub update monitor started (immediate check, then every 30 minutes).");
+            var runner = new PeriodicUpdateCheckRunner(
+                _ => CheckAndShowUpdateWindowAsync(),
+                AutomaticUpdateCheckInterval);
+            await runner.RunAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            DebugLog.Info("App.BackgroundTasks", $"[Background] Background update check failed: {ex.Message}");
-            DebugLog.Info("App.BackgroundTasks", $"[Background] Exception type: {ex.GetType().FullName}");
-            DebugLog.Info("App.BackgroundTasks", $"[Background] Stack trace: {ex.StackTrace}");
+            DebugLog.Info("App.BackgroundTasks", $"[Update] Background update monitor stopped: {ex.Message}");
         }
     }
 
@@ -320,43 +327,63 @@ public partial class App
         }
     }
 
+    internal void ShowUpdateOfferIfAvailable(UpdateCheckResult result)
+    {
+        if (!result.ShouldShowUpdate || result.AvailableUpdate is not { } offer || MainWindow == null)
+            return;
+
+        if (_activeUpdateWindow != null &&
+            _activeUpdateWindow.TryGetTarget(out var existingWindow) && existingWindow != null)
+        {
+            existingWindow.Activate();
+            return;
+        }
+
+        DebugLog.Info("App.BackgroundTasks",
+            $"Preparing GitHub update window, version: {offer.Version}, asset: {offer.InstallerName}");
+        MainWindow.Activate();
+
+        var updateWindow = new UpdateNotificationWindow(
+            result.UpdateInfoUrl,
+            result.IsPreview,
+            showUpdateButton: true,
+            updateOffer: offer);
+        updateWindow.Title = string.Format("App_UpdateNoticeTitle_Format".GetLocalized(), offer.Version);
+        updateWindow.Closed += (_, _) =>
+        {
+            if (_activeUpdateWindow != null &&
+                _activeUpdateWindow.TryGetTarget(out var current) &&
+                ReferenceEquals(current, updateWindow))
+                _activeUpdateWindow = null;
+        };
+        _activeUpdateWindow = new WeakReference<UpdateNotificationWindow>(updateWindow);
+        updateWindow.Activate();
+    }
+
     private async Task CheckAndShowUpdateWindowAsync()
     {
         try
         {
             var updateService = GetService<IUpdateService>();
-            var result = await updateService.CheckUpdateAsync();
-
+            var result = await updateService.CheckUpdateAsync().ConfigureAwait(false);
             var devBuildService = GetService<IDevBuildDetectionService>();
-            WeakReferenceMessenger.Default.Send(
-                new Messages.DevBuildDetectionCompletedMessage(devBuildService.IsDevBuild));
+            var isDevBuild = devBuildService.IsDevBuild;
 
-            if (result.IsDevBuild && MainWindow is MainWindow mainWindow)
+            await _mainDispatcherQueue.EnqueueAsync(() =>
             {
-                mainWindow.ShowDevBuildBadge();
+                WeakReferenceMessenger.Default.Send(new Messages.DevBuildDetectionCompletedMessage(isDevBuild));
+                if (isDevBuild && MainWindow is MainWindow mainWindow)
+                {
+                    mainWindow.ShowDevBuildBadge();
+                    WeakReferenceMessenger.Default.Send(new Messages.BackgroundRefreshMessage());
+                }
 
-                WeakReferenceMessenger.Default.Send(new Messages.BackgroundRefreshMessage());
-            }
-
-            if (result.ShouldShowUpdate)
-            {
-                DebugLog.Info("App.BackgroundTasks",
-                    $"Preparing to show update window, version: {result.ServerVersion}, preview: {result.IsPreview}");
-                DebugLog.Info("App.BackgroundTasks", $"[App] Dynamic update announcement URL: {result.UpdateInfoUrl}");
-
-                MainWindow.Activate();
-
-                var updateWindow = new UpdateNotificationWindow(result.UpdateInfoUrl, result.IsPreview);
-                updateWindow.Title = result.IsPreview
-                    ? string.Format("App_UpdatePreviewNoticeTitle_Format".GetLocalized(), result.ServerVersion)
-                    : string.Format("App_UpdateNoticeTitle_Format".GetLocalized(), result.ServerVersion);
-                updateWindow.Activate();
-            }
+                ShowUpdateOfferIfAvailable(result);
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            DebugLog.Info("App.BackgroundTasks", $"Update check failed: {ex.Message}");
-            DebugLog.Info("App.BackgroundTasks", $"[App] Exception details: {ex.StackTrace}");
+            DebugLog.Info("App.BackgroundTasks", $"GitHub update check failed quietly: {ex.Message}");
         }
     }
 

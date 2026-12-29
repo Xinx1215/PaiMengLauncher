@@ -14,7 +14,7 @@ public sealed partial class MainWindow
 {
     #region Memory Management
 
-    private void FlushMemory(bool force = false)
+    private void FlushMemory(bool force = false, bool gentle = false)
     {
         if (!_isMemoryReleaseEnabled)
             return;
@@ -32,7 +32,8 @@ public sealed partial class MainWindow
             if ((isMinimized || isHidden) && ContentFrame.BackStackDepth > 0)
                 ContentFrame.BackStack.Clear();
 
-            MemoryOptimizationService.FlushMemory();
+            // Collection, finalizer waits and working-set trimming run off the UI thread in one shared worker.
+            _ = MemoryOptimizationService.FlushMemoryAsync(gentle || _isGameRunning);
         }
         catch (Exception ex)
         {
@@ -40,7 +41,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void ReleaseMemoryAfterSuspend()
+    private async Task ReleaseMemoryAfterSuspendAsync()
     {
         try
         {
@@ -51,7 +52,7 @@ public sealed partial class MainWindow
             if ((isMinimized || isHidden) && ContentFrame.BackStackDepth > 0)
                 ContentFrame.BackStack.Clear();
 
-            MemoryOptimizationService.FlushMemory();
+            await MemoryOptimizationService.FlushMemoryAsync(_isGameRunning);
 
             using var process = Process.GetCurrentProcess();
             DebugLog.Info("MainWindow.Memory",
@@ -104,9 +105,11 @@ public sealed partial class MainWindow
         _messageDismissTimer.Stop();
 
         _announcementCheckTimer.Stop();
+        _constraintCheckTimer?.Stop();
+        App.GetService<ViewModels.MainViewModel>().SetAppSuspended(true);
 
         DebugLog.Info("MainWindow.Memory", "App suspended");
-        ReleaseMemoryAfterSuspend();
+        _ = ReleaseMemoryAfterSuspendAsync();
     }
 
     private void RestoreFromSuspension()
@@ -115,6 +118,7 @@ public sealed partial class MainWindow
 
         if (!_isSuspended) return;
         _isSuspended = false;
+        App.GetService<ViewModels.MainViewModel>().SetAppSuspended(false);
 
         try
         {
@@ -147,6 +151,10 @@ public sealed partial class MainWindow
         if (!_announcementCheckTimer.IsEnabled)
         {
             _announcementCheckTimer.Start();
+        }
+        if (!Helpers.AppPaths.IsFirstRun && !_constraintCheckTimer.IsEnabled)
+        {
+            _constraintCheckTimer.Start();
         }
 
         DebugLog.Info("MainWindow.Memory", "App resumed");

@@ -316,6 +316,9 @@ Si vous continuez, cet avertissement sera ignoré et le Hash de ce préréglage 
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Le paramètre de chemin de stockage n'a pas pu être enregistré ({0}). Vérifiez que le dossier cible existe et que le compte actuel dispose des droits d'écriture.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Les données existantes n’ont pas pu être déplacées en toute sécurité. Fermez les programmes qui les utilisent ou choisissez un nouveau dossier vide, puis réessayez.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Paramètres de capture d'écran</value>
   </data>
@@ -13492,5 +13495,29 @@ Continuer vers la page du projet ?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Tout désactiver</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Ceci est une version de maintenance hors ligne. La vérification et l’installation des mises à jour en ligne sont désactivées.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Aucune note de version fournie.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Téléchargement… {0} %</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Lancement du programme d’installation…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Installation annulée.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Impossible de télécharger ou de vérifier le programme d’installation. Réessayez plus tard.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>À propos de cette version</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>À propos du projet</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Recherche de mises à jour…</value>
   </data>
 </root>

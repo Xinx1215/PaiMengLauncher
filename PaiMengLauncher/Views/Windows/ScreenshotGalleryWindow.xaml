@@ -1,4 +1,4 @@
-﻿<Window
+<Window
     x:Class="PaiMengLauncher.Views.ScreenshotGalleryWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -147,7 +147,7 @@
                             <Grid Width="{Binding ElementName=DetailScrollViewer, Path=ViewportWidth}"
                                   Height="{Binding ElementName=DetailScrollViewer, Path=ViewportHeight}">
                                 <Image x:Name="DetailImage"
-                                       Source="{x:Bind ImageSource}"
+                                       Source="{x:Bind FullImageSource}"
                                        Stretch="Uniform" />
                             </Grid>
                         </ScrollViewer>

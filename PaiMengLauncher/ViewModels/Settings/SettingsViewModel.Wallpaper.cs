@@ -60,6 +60,65 @@ public partial class SettingsViewModel
         }
     }
 
+    public const string DirectWallpaperPageSwitchSettingKey = "WallpaperDirectPageSwitchEnabled";
+    private bool _isDirectWallpaperPageSwitchEnabled = true;
+    private int _directWallpaperPageSwitchSaveVersion;
+
+    /// <summary>
+    /// 开启时跨页壁纸直接显示；关闭时保留原来的滑入淡入过渡。
+    /// 默认开启，没有历史设置的旧用户也直接获得无闪烁的切换方式。
+    /// </summary>
+    public bool IsDirectWallpaperPageSwitchEnabled
+    {
+        get => _isDirectWallpaperPageSwitchEnabled;
+        set
+        {
+            if (_isDirectWallpaperPageSwitchEnabled == value) return;
+            OnPropertyChanging();
+            _isDirectWallpaperPageSwitchEnabled = value;
+            OnPropertyChanged();
+            var saveVersion = Interlocked.Increment(ref _directWallpaperPageSwitchSaveVersion);
+            _ = SaveDirectWallpaperPageSwitchAsync(value, saveVersion);
+        }
+    }
+
+    private async Task LoadDirectWallpaperPageSwitchAsync()
+    {
+        var direct = true;
+        try
+        {
+            var raw = await _localSettingsService.ReadSettingAsync(DirectWallpaperPageSwitchSettingKey);
+            if (raw is bool flag) direct = flag;
+            else if (raw != null && bool.TryParse(raw.ToString(), out var parsed)) direct = parsed;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("SettingsViewModel.Wallpaper", $"Failed to load direct page switch setting: {ex.Message}");
+        }
+        if (_isDirectWallpaperPageSwitchEnabled != direct)
+        {
+            _isDirectWallpaperPageSwitchEnabled = direct;
+            OnPropertyChanged(nameof(IsDirectWallpaperPageSwitchEnabled));
+        }
+        WeakReferenceMessenger.Default.Send(new WallpaperPageTransitionChangedMessage(direct));
+    }
+
+    private async Task SaveDirectWallpaperPageSwitchAsync(bool direct, int saveVersion)
+    {
+        try
+        {
+            await _localSettingsService.SaveSettingAsync(DirectWallpaperPageSwitchSettingKey, direct);
+            if (saveVersion == Volatile.Read(ref _directWallpaperPageSwitchSaveVersion))
+            {
+                WeakReferenceMessenger.Default.Send(new WallpaperPageTransitionChangedMessage(direct));
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("SettingsViewModel.Wallpaper", $"Failed to save direct page switch setting: {ex.Message}");
+        }
+    }
+
     private bool _isOfficialWallpaperAutoRotateEnabled;
 
     /// <summary>主页官方壁纸轮播开关，默认关闭。</summary>

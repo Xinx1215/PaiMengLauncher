@@ -3837,6 +3837,9 @@ Riscattalo in gioco tempestivamente!</value>
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Non è stato possibile salvare l'impostazione del percorso di archiviazione ({0}). Verifica che la cartella di destinazione esista e che l'account corrente abbia i permessi di scrittura.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Non è stato possibile spostare i dati esistenti in modo sicuro. Chiudi i programmi che li utilizzano oppure scegli una nuova cartella vuota e riprova.</value>
+  </data>
   <data name="SectionAppearance" xml:space="preserve">
     <value>Aspetto e Personalizzazione</value>
   </data>
@@ -13499,5 +13502,29 @@ Continuare verso la pagina del progetto?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Disattiva tutti</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Questa è una versione di manutenzione offline. Il controllo e l’installazione degli aggiornamenti online sono disattivati.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Nessuna nota di rilascio fornita.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Download in corso… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Avvio del programma di installazione…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Installazione annullata.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Impossibile scaricare o verificare il programma di installazione. Riprova più tardi.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>Informazioni su questa versione</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>Informazioni sul progetto</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Ricerca di aggiornamenti…</value>
   </data>
 </root>

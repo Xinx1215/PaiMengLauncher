@@ -316,6 +316,9 @@ Jika tetap melanjutkan, peringatan ini akan diabaikan dan Hash preset akan diper
   <data name="StoragePath_Error_SaveFailed" xml:space="preserve">
     <value>Pengaturan jalur penyimpanan tidak dapat disimpan ({0}). Pastikan folder tujuan ada dan akun saat ini memiliki izin tulis untuk folder tersebut.</value>
   </data>
+  <data name="StoragePath_Error_MigrationActive" xml:space="preserve">
+    <value>Data yang ada tidak dapat dipindahkan dengan aman. Tutup program yang menggunakan data tersebut, atau pilih folder kosong baru lalu coba lagi.</value>
+  </data>
   <data name="SectionScreenshotSettings" xml:space="preserve">
     <value>Pengaturan Screenshot</value>
   </data>
@@ -13491,5 +13494,29 @@ Lanjutkan ke halaman proyek?</value>
   <data name="Plugin_DisableAllLabel" xml:space="preserve"><value>Nonaktifkan semua</value></data>
   <data name="UpdateService_OfflineDisabled" xml:space="preserve">
     <value>Ini adalah build pemeliharaan offline. Pemeriksaan dan pemasangan pembaruan daring dinonaktifkan.</value>
+  </data>
+  <data name="UpdateNotification_NoReleaseNotes" xml:space="preserve">
+    <value>Tidak ada catatan rilis yang disediakan.</value>
+  </data>
+  <data name="UpdateNotification_Downloading_Format" xml:space="preserve">
+    <value>Mengunduh… {0}%</value>
+  </data>
+  <data name="UpdateNotification_LaunchingInstaller" xml:space="preserve">
+    <value>Memulai penginstal…</value>
+  </data>
+  <data name="UpdateNotification_InstallCancelled" xml:space="preserve">
+    <value>Pemasangan dibatalkan.</value>
+  </data>
+  <data name="UpdateNotification_UpdateFailed" xml:space="preserve">
+    <value>Tidak dapat mengunduh atau memverifikasi penginstal. Coba lagi nanti.</value>
+  </data>
+  <data name="SectionAboutVersion" xml:space="preserve">
+    <value>Tentang versi ini</value>
+  </data>
+  <data name="AboutProjectButton" xml:space="preserve">
+    <value>Tentang proyek</value>
+  </data>
+  <data name="UpdateService_Checking" xml:space="preserve">
+    <value>Memeriksa pembaruan…</value>
   </data>
 </root>

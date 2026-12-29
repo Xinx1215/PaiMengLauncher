@@ -163,6 +163,14 @@ public sealed partial class ParallelDownloadService
             throw new DownloadFailedException(
                 "Download_Cancelled".GetLocalized(), url, 0, 0, DownloadFailureReason.Cancelled);
         }
+        catch (DownloadFailedException ex) when (ex.Reason == DownloadFailureReason.IntegrityMismatch)
+        {
+            // A completed-chunk resume state plus a corrupt .part would make every retry skip all chunks.
+            // Always discard both on a size/hash integrity failure, even when resumable downloads are enabled.
+            TryDelete(workPath);
+            TryDelete(resumeStatePath);
+            throw;
+        }
         catch (DownloadFailedException)
         {
             Cleanup(workPath, resumeStatePath, opt);

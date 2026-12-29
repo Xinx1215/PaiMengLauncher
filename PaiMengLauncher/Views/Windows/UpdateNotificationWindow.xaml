@@ -1,4 +1,4 @@
-﻿<windowex:WindowEx
+<windowex:WindowEx
     x:Class="PaiMengLauncher.Views.UpdateNotificationWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -104,9 +104,24 @@
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
               BorderThickness="0,1,0,0"
               Padding="16,12">
-            <Button Content="{helpers:Loc Key=UpdateNotification_UpdateNow}"
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="UpdateActionStatusText"
+                       Grid.Column="0"
+                       Visibility="Collapsed"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0"
+                       TextWrapping="Wrap"
+                       MaxLines="3"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Button x:Name="UpdateNowButton"
+                    Grid.Column="1"
+                    Content="{helpers:Loc Key=UpdateNotification_UpdateNow}"
                     HorizontalAlignment="Right"
-                    Width="120"
+                    VerticalAlignment="Center"
+                    MinWidth="120"
                     Click="OnUpdateBtnClicked" />
         </Grid>
 

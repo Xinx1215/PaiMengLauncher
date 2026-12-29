@@ -51,6 +51,7 @@ public sealed partial class MainWindow : WindowEx
     private bool _isAcrylicOverlayEnabled;
     private bool _isPageOverlaySemiTransparent;
     private bool _isWallpaperOnOtherPagesEnabled;
+    private bool _useDirectWallpaperPageTransition = true;
     private bool _isOnboardingBackdrop;
     private double _pageOverlayTargetOpacity = 1.0;
     private bool _isHamburgerButtonEnabled;
@@ -367,7 +368,13 @@ public sealed partial class MainWindow : WindowEx
         WeakReferenceMessenger.Default.Register<WallpaperOnOtherPagesChangedMessage>(this, (_, message) =>
         {
             _isWallpaperOnOtherPagesEnabled = message.IsEnabled;
-            dispatcherQueue.TryEnqueue(() => UpdatePageOverlayState(ContentFrame.Content is not PaiMengLauncher.Views.MainPage));
+            dispatcherQueue.TryEnqueue(RefreshPageOverlayForCurrentContent);
+        });
+
+        WeakReferenceMessenger.Default.Register<WallpaperPageTransitionChangedMessage>(this, (_, message) =>
+        {
+            _useDirectWallpaperPageTransition = message.UseDirectDisplay;
+            dispatcherQueue.TryEnqueue(RefreshPageOverlayForCurrentContent);
         });
 
         WeakReferenceMessenger.Default.Register<WallpaperDisplayChangedMessage>(this, (_, m) =>
@@ -403,7 +410,8 @@ public sealed partial class MainWindow : WindowEx
         _memoryOptimizationTimer.Tick += OnMemoryOptimizationTick!;
 
         _periodicMemoryTimer = new DispatcherTimer { Interval = NormalMemoryReleaseInterval };
-        _periodicMemoryTimer.Tick += (_, _) => FlushMemory(force: true);
+        // The normal schedule only releases memory when the window is hidden or minimized; it must not page out a visible session.
+        _periodicMemoryTimer.Tick += (_, _) => FlushMemory();
         _periodicMemoryTimer.Start();
         _ = LoadMemoryReleaseSettingAsync();
 

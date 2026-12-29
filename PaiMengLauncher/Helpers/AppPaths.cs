@@ -4,7 +4,10 @@ Licensed under the MIT License.
 */
 
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 
 namespace PaiMengLauncher.Helpers;
 
@@ -175,53 +178,269 @@ public static class AppPaths
     {
         var oldDataDir = _dataDir;
         var oldCacheDir = _cacheDir;
+        var plans = new List<DirectoryMigrationPlan>();
 
-        Directory.CreateDirectory(newDataDir);
-        Directory.CreateDirectory(newCacheDir);
-
-        bool dataMovedOk = true;
-        bool cacheMovedOk = true;
-
-        if (!string.Equals(oldDataDir, newDataDir, StringComparison.OrdinalIgnoreCase))
+        try
         {
-            if (!ArePathsOverlapping(oldDataDir, newDataDir))
-                dataMovedOk = MoveDirectoryContents(oldDataDir, newDataDir);
-            else
-                DebugLog.Info("AppPaths",
-                    $"[AppPaths] Skipping data migration: source and target directories overlap {oldDataDir} <-> {newDataDir}");
-        }
+            Directory.CreateDirectory(newDataDir);
+            Directory.CreateDirectory(newCacheDir);
 
-        if (!string.Equals(oldCacheDir, newCacheDir, StringComparison.OrdinalIgnoreCase))
-        {
-            if (!ArePathsOverlapping(oldCacheDir, newCacheDir))
-                cacheMovedOk = MoveDirectoryContents(oldCacheDir, newCacheDir);
-            else
-                DebugLog.Info("AppPaths",
-                    $"[AppPaths] Skipping cache migration: source and target directories overlap {oldCacheDir} <-> {newCacheDir}");
-        }
+            // SQLite keeps closed connections in its pool, which also keeps the
+            // database file open. Release them before taking the migration snapshot.
+            ClearSqliteConnectionPools();
 
-        // A directory that could not be moved remains authoritative. Switching paths.json
-        // after a partial copy would start the next run in a new directory and silently
-        // hide the original settings/databases that are still in the old directory.
-        _dataDir = dataMovedOk ? newDataDir : oldDataDir;
-        _cacheDir = cacheMovedOk ? newCacheDir : oldCacheDir;
+            if (!TryCreateMigrationPlan(oldDataDir, newDataDir, out var dataPlan)
+                || !TryCreateMigrationPlan(oldCacheDir, newCacheDir, out var cachePlan))
+            {
+                return false;
+            }
 
-        WritePathsConfig(_dataDir, _cacheDir);
+            plans.Add(dataPlan);
+            plans.Add(cachePlan);
 
-        Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",
-            Path.Combine(_cacheDir, "WebView2Data"));
+            // Copy both directories before changing any authoritative path. A source
+            // file is not deleted during this phase, so a failure leaves all original
+            // data available even if only part of the copy succeeded.
+            foreach (var plan in plans)
+            {
+                CopyMigrationPlan(plan);
+            }
 
-        if (dataMovedOk && !string.Equals(oldDataDir, newDataDir, StringComparison.OrdinalIgnoreCase))
-        {
+            WritePathsConfig(newDataDir, newCacheDir);
+
+            // From here on the new directories are authoritative. Cleanup failures
+            // only leave stale copies in the old directories; they must not undo a
+            // successfully committed switch or make the new data appear missing.
+            _dataDir = newDataDir;
+            _cacheDir = newCacheDir;
+            Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",
+                Path.Combine(_cacheDir, "WebView2Data"));
+
+            ClearSqliteConnectionPools();
+            foreach (var plan in plans)
+            {
+                DeleteMigratedSourceFiles(plan);
+            }
+
             TryDeleteEmptyDirectory(oldDataDir);
-        }
-
-        if (cacheMovedOk && !string.Equals(oldCacheDir, newCacheDir, StringComparison.OrdinalIgnoreCase))
-        {
             TryDeleteEmptyDirectory(oldCacheDir);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            RollbackMigrationPlans(plans);
+            DebugLog.Info("AppPaths", $"[AppPaths] Custom path migration failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private sealed class DirectoryMigrationPlan
+    {
+        public string SourceDir { get; init; } = string.Empty;
+        public string DestDir { get; init; } = string.Empty;
+        public List<(string RelativePath, string SourceFile, string DestFile, bool NeedsCopy)> Files { get; } = new();
+        public List<string> CreatedFiles { get; } = new();
+        public List<string> CreatedDirectories { get; } = new();
+    }
+
+    private static void ClearSqliteConnectionPools()
+    {
+        try
+        {
+            SqliteConnection.ClearAllPools();
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("AppPaths", $"[AppPaths] Failed to clear SQLite pools: {ex.Message}");
+        }
+    }
+
+    private static bool TryCreateMigrationPlan(string sourceDir, string destDir,
+        out DirectoryMigrationPlan plan)
+    {
+        plan = new DirectoryMigrationPlan { SourceDir = sourceDir, DestDir = destDir };
+        try
+        {
+            if (PathsAreEqual(sourceDir, destDir) || !Directory.Exists(sourceDir))
+                return true;
+
+            // Moving a directory into itself (or its parent) would make the active
+            // path overlap the old data. Keep the original paths instead of hiding it.
+            if (ArePathsOverlapping(sourceDir, destDir))
+            {
+                DebugLog.Info("AppPaths",
+                    $"[AppPaths] Skipping unsafe migration: source and target overlap {sourceDir} <-> {destDir}");
+                return false;
+            }
+
+            foreach (var sourceFile in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+            {
+                var relativePath = Path.GetRelativePath(sourceDir, sourceFile);
+                var destFile = Path.Combine(destDir, relativePath);
+                if (Directory.Exists(destFile))
+                {
+                    DebugLog.Info("AppPaths", $"[AppPaths] Migration conflict; source preserved: {sourceFile}");
+                    return false;
+                }
+
+                if (File.Exists(destFile))
+                {
+                    // A previous attempt may have copied this file before failing.
+                    // Identical copies are safe to reuse, but never overwrite differing data.
+                    if (!FilesAreIdentical(sourceFile, destFile))
+                    {
+                        DebugLog.Info("AppPaths", $"[AppPaths] Migration conflict; source preserved: {sourceFile}");
+                        return false;
+                    }
+
+                    plan.Files.Add((relativePath, sourceFile, destFile, false));
+                }
+                else
+                {
+                    plan.Files.Add((relativePath, sourceFile, destFile, true));
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("AppPaths", $"[AppPaths] Failed to inspect migration {sourceDir} -> {destDir}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static bool PathsAreEqual(string path1, string path2)
+    {
+        try
+        {
+            return string.Equals(NormalizeDirectory(path1), NormalizeDirectory(path2),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool FilesAreIdentical(string sourceFile, string destFile)
+    {
+        var sourceInfo = new FileInfo(sourceFile);
+        var destInfo = new FileInfo(destFile);
+        if (sourceInfo.Length != destInfo.Length)
+            return false;
+
+        using var source = new FileStream(sourceFile, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        using var dest = new FileStream(destFile, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        return SHA256.HashData(source).AsSpan().SequenceEqual(SHA256.HashData(dest));
+    }
+
+    private static void CopyMigrationPlan(DirectoryMigrationPlan plan)
+    {
+        foreach (var file in plan.Files)
+        {
+            if (!file.NeedsCopy)
+                continue;
+
+            EnsureDirectoryTracked(Path.GetDirectoryName(file.DestFile)!, plan.CreatedDirectories);
+            File.Copy(file.SourceFile, file.DestFile, false);
+            plan.CreatedFiles.Add(file.DestFile);
+
+            // Verify the complete copy before paths.json can point at it.
+            if (!FilesAreIdentical(file.SourceFile, file.DestFile))
+                throw new IOException($"Migration verification failed: {file.SourceFile}");
+        }
+    }
+
+    private static void EnsureDirectoryTracked(string directory, List<string> createdDirectories)
+    {
+        if (Directory.Exists(directory))
+            return;
+
+        var missing = new Stack<string>();
+        for (var current = directory; !string.IsNullOrEmpty(current) && !Directory.Exists(current);
+             current = Path.GetDirectoryName(current))
+        {
+            missing.Push(current);
         }
 
-        return dataMovedOk && cacheMovedOk;
+        while (missing.Count > 0)
+        {
+            var current = missing.Pop();
+            Directory.CreateDirectory(current);
+            createdDirectories.Add(current);
+        }
+    }
+
+    private static void RollbackMigrationPlans(List<DirectoryMigrationPlan> plans)
+    {
+        foreach (var plan in plans)
+        {
+            foreach (var createdFile in plan.CreatedFiles)
+            {
+                try
+                {
+                    if (File.Exists(createdFile))
+                        File.Delete(createdFile);
+                }
+                catch (Exception ex)
+                {
+                    DebugLog.Info("AppPaths", $"[AppPaths] Rollback could not remove {createdFile}: {ex.Message}");
+                }
+            }
+
+            for (var i = plan.CreatedDirectories.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    var directory = plan.CreatedDirectories[i];
+                    if (Directory.Exists(directory) && Directory.GetFileSystemEntries(directory).Length == 0)
+                        Directory.Delete(directory, false);
+                }
+                catch (Exception ex)
+                {
+                    DebugLog.Info("AppPaths", $"[AppPaths] Rollback could not remove directory: {ex.Message}");
+                }
+            }
+        }
+    }
+
+    private static void DeleteMigratedSourceFiles(DirectoryMigrationPlan plan)
+    {
+        foreach (var file in plan.Files)
+        {
+            try
+            {
+                if (File.Exists(file.SourceFile))
+                    File.Delete(file.SourceFile);
+            }
+            catch (Exception ex)
+            {
+                // The verified copy is now active. Leaving a stale source file behind
+                // is harmless and must not make the successful directory switch fail.
+                DebugLog.Info("AppPaths", $"[AppPaths] Migrated file cleanup skipped {file.SourceFile}: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            if (!Directory.Exists(plan.SourceDir) || !Directory.Exists(plan.DestDir))
+                return;
+
+            var subDirectories = Directory.GetDirectories(plan.SourceDir, "*", SearchOption.AllDirectories)
+                .OrderByDescending(path => path.Length);
+            foreach (var directory in subDirectories)
+            {
+                if (Directory.GetFileSystemEntries(directory).Length == 0)
+                    Directory.Delete(directory, false);
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("AppPaths", $"[AppPaths] Migrated directory cleanup skipped: {ex.Message}");
+        }
     }
 
     private static void TryDeleteEmptyDirectory(string dir)
@@ -244,7 +463,23 @@ public static class AppPaths
             ["DataDir"] = dataDir,
             ["CacheDir"] = cacheDir
         };
-        File.WriteAllText(PathsConfigFile, JsonSerializer.Serialize(config));
+        var tempFile = PathsConfigFile + ".tmp";
+        try
+        {
+            File.WriteAllText(tempFile, JsonSerializer.Serialize(config), new UTF8Encoding(false));
+            File.Move(tempFile, PathsConfigFile, true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempFile))
+                    File.Delete(tempFile);
+            }
+            catch
+            {
+            }
+        }
     }
 
     public static string? ValidateCustomPaths(string dataPath, string cachePath)
