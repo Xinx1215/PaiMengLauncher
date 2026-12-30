@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -272,6 +273,134 @@ public sealed class GithubReleaseUpdateTests
     }
 
     [Fact]
+    public async Task ParallelDownloadFetchesVerifiedRangesThroughMirror()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            byte[] payload = new byte[5 * 1024 * 1024 + 123];
+            RandomNumberGenerator.Fill(payload);
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(
+                BuildReleaseJson(digest: Digest(payload), payloadSize: payload.Length));
+            var ranges = new ConcurrentBag<(long From, long To)>();
+            var mirror = new StubHandler(request =>
+            {
+                Assert.StartsWith("https://mirror.test/https://github.com/", request.RequestUri!.AbsoluteUri);
+                Assert.NotNull(request.Headers.Range);
+                var range = Assert.Single(request.Headers.Range!.Ranges);
+                long from = range.From!.Value;
+                long to = range.To!.Value;
+                ranges.Add((from, to));
+                return RangeResponse(payload, from, to);
+            });
+            var official = new StubHandler(_ => throw new InvalidOperationException("Official transport must not be used."));
+            using var officialClient = new HttpClient(official);
+            using var mirrorClient = new HttpClient(mirror);
+            var client = new GithubReleaseClient(officialClient, officialClient, "PaiMengLauncher/1.7.6.0",
+                fallbackDownloadClient: mirrorClient, retryDelay: TimeSpan.Zero,
+                downloadMirrors: ["https://mirror.test/"]);
+            var progress = new InlineProgress();
+
+            var downloaded = await client.DownloadInstallerAsync(update, root, progress);
+
+            Assert.Equal(Path.Combine(root, InstallerName), downloaded);
+            Assert.Equal(payload, await File.ReadAllBytesAsync(downloaded));
+            Assert.Equal(0, official.RequestCount);
+            Assert.Equal(6, mirror.RequestCount);
+            Assert.Equal(1d, progress.Values[^1]);
+            Assert.Equal(6, ranges.Count);
+            for (int i = 0; i < 5; i++)
+                Assert.Contains(((long)i * 1024 * 1024, (long)(i + 1) * 1024 * 1024 - 1), ranges);
+            Assert.Contains((5L * 1024 * 1024, payload.Length - 1L), ranges);
+            Assert.False(File.Exists(downloaded + ".part"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ParallelDownloadUsesAnotherMirrorAfterAChunkFailure()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            byte[] payload = new byte[2 * 1024 * 1024 + 17];
+            RandomNumberGenerator.Fill(payload);
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(
+                BuildReleaseJson(digest: Digest(payload), payloadSize: payload.Length));
+            var mirror = new StubHandler(request =>
+            {
+                if (request.RequestUri!.Host == "broken.test")
+                    return new HttpResponseMessage(HttpStatusCode.BadGateway);
+                var range = Assert.Single(request.Headers.Range!.Ranges);
+                return RangeResponse(payload, range.From!.Value, range.To!.Value);
+            });
+            var official = new StubHandler(_ => throw new InvalidOperationException("Official transport must not be used."));
+            using var officialClient = new HttpClient(official);
+            using var mirrorClient = new HttpClient(mirror);
+            var client = new GithubReleaseClient(officialClient, officialClient, "PaiMengLauncher/1.7.6.0",
+                fallbackDownloadClient: mirrorClient, retryDelay: TimeSpan.Zero,
+                downloadMirrors: ["https://broken.test/", "https://working.test/"]);
+
+            var downloaded = await client.DownloadInstallerAsync(update, root);
+
+            Assert.Equal(payload, await File.ReadAllBytesAsync(downloaded));
+            Assert.Equal(6, mirror.RequestCount);
+            Assert.Equal(0, official.RequestCount);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ParallelDownloadRejectsCorruptMirrorAndFallsBackToOfficial()
+    {
+        var root = CreateTemporaryDirectory();
+        try
+        {
+            byte[] payload = new byte[2 * 1024 * 1024 + 31];
+            RandomNumberGenerator.Fill(payload);
+            var update = GithubReleaseUpdatePolicy.ParseLatestRelease(
+                BuildReleaseJson(digest: Digest(payload), payloadSize: payload.Length));
+            var mirror = new StubHandler(request =>
+            {
+                var range = Assert.Single(request.Headers.Range!.Ranges);
+                long from = range.From!.Value;
+                long to = range.To!.Value;
+                byte[] corrupt = new byte[to - from + 1];
+                var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+                {
+                    Content = new ByteArrayContent(corrupt)
+                };
+                response.Content.Headers.ContentRange =
+                    new ContentRangeHeaderValue(from, to, payload.Length);
+                return response;
+            });
+            var official = new StubHandler(_ => BinaryResponse(payload));
+            using var officialClient = new HttpClient(official);
+            using var mirrorClient = new HttpClient(mirror);
+            var client = new GithubReleaseClient(officialClient, officialClient, "PaiMengLauncher/1.7.6.0",
+                fallbackDownloadClient: mirrorClient, retryDelay: TimeSpan.Zero,
+                downloadMirrors: ["https://mirror.test/"]);
+
+            var downloaded = await client.DownloadInstallerAsync(update, root);
+
+            Assert.Equal(payload, await File.ReadAllBytesAsync(downloaded));
+            Assert.Equal(3, mirror.RequestCount);
+            Assert.Equal(1, official.RequestCount);
+            Assert.False(File.Exists(downloaded + ".part"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task DownloadResumesFromVerifiedRangeAndChecksWholeFileDigest()
     {
         var root = CreateTemporaryDirectory();
@@ -338,7 +467,7 @@ public sealed class GithubReleaseUpdateTests
 
     private static string BuildReleaseJson(bool draft = false, bool prerelease = false, string? digest = null,
         string? downloadUrl = null, string? assetName = null, IEnumerable<Dictionary<string, object?>>? extraAssets = null,
-        bool omitDigest = false)
+        bool omitDigest = false, long? payloadSize = null)
     {
         assetName ??= InstallerName;
         digest ??= Digest(Payload);
@@ -347,7 +476,7 @@ public sealed class GithubReleaseUpdateTests
         var asset = new Dictionary<string, object?>
         {
             ["name"] = assetName,
-            ["size"] = (long)Payload.Length,
+            ["size"] = payloadSize ?? (long)Payload.Length,
             ["digest"] = digest,
             ["browser_download_url"] = downloadUrl ?? DownloadUrl
         };
@@ -380,6 +509,16 @@ public sealed class GithubReleaseUpdateTests
         Content = new ByteArrayContent(payload)
     };
 
+    private static HttpResponseMessage RangeResponse(byte[] source, long from, long to)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new ByteArrayContent(source, (int)from, (int)(to - from + 1))
+        };
+        response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, to, source.Length);
+        return response;
+    }
+
     private static string CreateTemporaryDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), "paimeng-update-tests-" + Guid.NewGuid().ToString("N"));
@@ -395,13 +534,14 @@ public sealed class GithubReleaseUpdateTests
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
-        public int RequestCount { get; private set; }
+        private int _requestCount;
+        public int RequestCount => _requestCount;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            RequestCount++;
+            Interlocked.Increment(ref _requestCount);
             return Task.FromResult(responder(request));
         }
     }

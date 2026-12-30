@@ -4,9 +4,11 @@ Licensed under the MIT License.
 */
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
 using PaiMengLauncher.Models.App;
 
 namespace PaiMengLauncher.Services;
@@ -21,21 +23,40 @@ public sealed class GithubReleaseClient
 {
     private const int BufferSize = 128 * 1024;
     private const int DefaultDownloadAttempts = 4;
+    private const int ParallelChunkSize = 1024 * 1024;
+    private const int ParallelConnections = 8;
+    private const long ParallelThresholdBytes = 1024 * 1024;
     private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan ParallelIdleTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan ParallelAttemptTimeout = TimeSpan.FromSeconds(8);
+    // Mirrors only transport the already validated official release URL. Every
+    // segment is checked for the exact requested range and the complete file is
+    // verified against the SHA-256 digest published by GitHub before use.
+    private static readonly string[] DefaultDownloadMirrors =
+    [
+        "https://cdn.gh-proxy.org/",
+        "https://cdn.gh-proxy.com/",
+        "https://v6.gh-proxy.org/",
+        "https://gh-proxy.org/",
+        "https://fastgit.cc/"
+    ];
 
     private readonly HttpClient[] _apiClients;
     private readonly HttpClient[] _downloadClients;
+    private readonly string[] _downloadMirrors;
     private readonly Uri _latestReleaseUri;
     private readonly string _userAgent;
     private readonly int _maxDownloadAttempts;
     private readonly TimeSpan _retryDelay;
     private readonly TimeSpan _idleTimeout;
+    private readonly Action<string>? _diagnostic;
 
     public GithubReleaseClient(HttpClient apiClient, HttpClient downloadClient, string userAgent,
         Uri? latestReleaseUri = null, HttpClient? fallbackApiClient = null,
         HttpClient? fallbackDownloadClient = null, int maxDownloadAttempts = DefaultDownloadAttempts,
-        TimeSpan? retryDelay = null, TimeSpan? idleTimeout = null)
+        TimeSpan? retryDelay = null, TimeSpan? idleTimeout = null,
+        IEnumerable<string>? downloadMirrors = null, Action<string>? diagnostic = null)
     {
         ArgumentNullException.ThrowIfNull(apiClient);
         ArgumentNullException.ThrowIfNull(downloadClient);
@@ -46,6 +67,8 @@ public sealed class GithubReleaseClient
         _latestReleaseUri = latestReleaseUri ?? new Uri(GithubReleaseUpdatePolicy.LatestReleaseApiUrl);
         _apiClients = BuildTransports(apiClient, fallbackApiClient);
         _downloadClients = BuildTransports(downloadClient, fallbackDownloadClient);
+        _downloadMirrors = BuildMirrorOrigins(downloadMirrors);
+        _diagnostic = diagnostic;
         _maxDownloadAttempts = maxDownloadAttempts;
         _retryDelay = retryDelay ?? DefaultRetryDelay;
         _idleTimeout = idleTimeout ?? DefaultIdleTimeout;
@@ -123,6 +146,30 @@ public sealed class GithubReleaseClient
         }
 
         var temporary = destination + ".part";
+        if (ShouldUseParallelDownload(update))
+        {
+            try
+            {
+                return await DownloadInstallerParallelAsync(update, destination, temporary, progress,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                DeleteTemporary(temporary);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // Keep the official resumable downloader as a compatibility net.
+                // A cancelled fan-out is also retried sequentially; an external
+                // cancellation was handled above.
+                if (ex is not (OperationCanceledException or HttpRequestException or IOException
+                    or TimeoutException or InvalidDataException))
+                    throw;
+                DeleteTemporary(temporary);
+            }
+        }
+
         for (var attempt = 0; attempt < _maxDownloadAttempts; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -304,8 +351,183 @@ public sealed class GithubReleaseClient
         throw new InvalidOperationException("Installer download exhausted all retry attempts.");
     }
 
+    private bool ShouldUseParallelDownload(GithubReleaseUpdate update) =>
+        _downloadMirrors.Length > 0 && update.InstallerSize >= ParallelThresholdBytes;
+
+    private async Task<string> DownloadInstallerParallelAsync(GithubReleaseUpdate update, string destination,
+        string temporary, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        long totalSize = update.InstallerSize;
+        int chunkCount = (int)((totalSize + ParallelChunkSize - 1) / ParallelChunkSize);
+        int workerCount = Math.Min(ParallelConnections, chunkCount);
+        HttpClient transport = _downloadClients[^1];
+        long completedBytes = 0;
+        int lastPercent = 0;
+        object progressGate = new();
+
+        void ReportCompleted(long bytes)
+        {
+            int percent = totalSize == 0 ? 100 : (int)Math.Min(100, bytes * 100 / totalSize);
+            lock (progressGate)
+            {
+                if (percent <= lastPercent)
+                    return;
+                lastPercent = percent;
+                progress?.Report(percent / 100d);
+            }
+        }
+
+        await using var output = new FileStream(temporary, FileMode.Create, FileAccess.ReadWrite,
+            FileShare.None, BufferSize, FileOptions.Asynchronous | FileOptions.RandomAccess);
+        output.SetLength(totalSize);
+        SafeFileHandle handle = output.SafeFileHandle;
+        int nextChunk = -1;
+        progress?.Report(0d);
+
+        async Task RunWorkerAsync()
+        {
+            while (true)
+            {
+                int chunkIndex = Interlocked.Increment(ref nextChunk);
+                if (chunkIndex >= chunkCount)
+                    return;
+
+                long start = (long)chunkIndex * ParallelChunkSize;
+                int length = (int)Math.Min(ParallelChunkSize, totalSize - start);
+                Exception? lastError = null;
+                int mirrorIndex = 0;
+                int primaryRetriesRemaining = 1;
+                int attemptsRemaining = _downloadMirrors.Length + 1;
+                while (attemptsRemaining-- > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string origin = _downloadMirrors[mirrorIndex];
+                    Uri uri = new(origin + update.DownloadUrl, UriKind.Absolute);
+                    long chunkBytes = 0;
+                    var attemptWatch = Stopwatch.StartNew();
+                    try
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                        request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
+                        request.Headers.Range = new RangeHeaderValue(start, start + length - 1);
+                        using var attemptTimeout =
+                            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        attemptTimeout.CancelAfter(ParallelAttemptTimeout);
+                        using var idle = CancellationTokenSource.CreateLinkedTokenSource(attemptTimeout.Token);
+                        idle.CancelAfter(_idleTimeout < ParallelIdleTimeout ? _idleTimeout : ParallelIdleTimeout);
+                        using HttpResponseMessage response = await transport.SendAsync(request,
+                            HttpCompletionOption.ResponseHeadersRead, idle.Token).ConfigureAwait(false);
+
+                        if (response.StatusCode != HttpStatusCode.PartialContent)
+                        {
+                            throw new HttpRequestException(
+                                $"Download mirror returned HTTP {(int)response.StatusCode} instead of a byte range.",
+                                null, response.StatusCode);
+                        }
+
+                        ContentRangeHeaderValue? contentRange = response.Content.Headers.ContentRange;
+                        if (contentRange?.From != start || contentRange.To != start + length - 1 ||
+                            contentRange.Length != totalSize ||
+                            response.Content.Headers.ContentLength is long advertised && advertised != length)
+                        {
+                            throw new InvalidDataException("Download mirror returned a different byte range.");
+                        }
+
+                        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+                        try
+                        {
+                            await using Stream input = await response.Content.ReadAsStreamAsync(idle.Token)
+                                .ConfigureAwait(false);
+                            while (chunkBytes < length)
+                            {
+                                idle.CancelAfter(_idleTimeout < ParallelIdleTimeout ? _idleTimeout : ParallelIdleTimeout);
+                                int read = await input.ReadAsync(buffer.AsMemory(0,
+                                    (int)Math.Min(buffer.Length, length - chunkBytes)), idle.Token)
+                                    .ConfigureAwait(false);
+                                if (read == 0)
+                                    break;
+                                await RandomAccess.WriteAsync(handle, buffer.AsMemory(0, read),
+                                    start + chunkBytes, idle.Token).ConfigureAwait(false);
+                                chunkBytes += read;
+                                long completed = Interlocked.Add(ref completedBytes, read);
+                                ReportCompleted(completed);
+                            }
+                        }
+                        finally
+                        {
+                            ArrayPool<byte>.Shared.Return(buffer);
+                        }
+
+                        if (chunkBytes != length)
+                            throw new IOException("The update mirror closed a byte range before it completed.");
+                        _diagnostic?.Invoke(
+                            $"chunk {chunkIndex + 1}/{chunkCount} {origin} ok {chunkBytes}B in {attemptWatch.ElapsedMilliseconds}ms");
+                        lastError = null;
+                        break;
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        _diagnostic?.Invoke(
+                            $"chunk {chunkIndex + 1}/{chunkCount} {origin} fail after {attemptWatch.ElapsedMilliseconds}ms at {chunkBytes}B: {ex.GetType().Name} {ex.Message}");
+                        if (chunkBytes > 0)
+                            Interlocked.Add(ref completedBytes, -chunkBytes);
+                        if (ex is not (OperationCanceledException or HttpRequestException or IOException
+                            or TimeoutException or InvalidDataException))
+                            throw;
+                        lastError = ex is OperationCanceledException
+                            ? new TimeoutException("A download mirror stalled.")
+                            : ex;
+                        if (mirrorIndex == 0 && primaryRetriesRemaining > 0 &&
+                            ex is OperationCanceledException or TimeoutException or IOException)
+                        {
+                            primaryRetriesRemaining--;
+                            continue;
+                        }
+                        mirrorIndex++;
+                        if (mirrorIndex >= _downloadMirrors.Length)
+                            break;
+                    }
+                }
+
+                if (lastError != null)
+                    throw new IOException($"Update segment {chunkIndex + 1}/{chunkCount} failed on every mirror.",
+                        lastError);
+            }
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => Task.Run(RunWorkerAsync)))
+            .ConfigureAwait(false);
+        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        output.SetLength(totalSize);
+        await output.DisposeAsync().ConfigureAwait(false);
+
+        if (!await HasExpectedHashAsync(temporary, update, cancellationToken).ConfigureAwait(false))
+        {
+            DeleteTemporary(temporary);
+            throw new InvalidDataException("Downloaded installer failed SHA-256 verification.");
+        }
+
+        File.Move(temporary, destination, overwrite: true);
+        progress?.Report(1d);
+        return destination;
+    }
+
     private static HttpClient[] BuildTransports(HttpClient primary, HttpClient? fallback) =>
         fallback is null || ReferenceEquals(primary, fallback) ? [primary] : [primary, fallback];
+
+    private static string[] BuildMirrorOrigins(IEnumerable<string>? mirrors)
+    {
+        IEnumerable<string> source = mirrors ?? DefaultDownloadMirrors;
+        return source.Where(value => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
+                                     uri.Scheme == Uri.UriSchemeHttps)
+            .Select(value => value.TrimEnd('/') + "/")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 
     private static bool IsRetryable(Exception exception) =>
         exception is HttpRequestException or IOException or TimeoutException or InvalidDataException
