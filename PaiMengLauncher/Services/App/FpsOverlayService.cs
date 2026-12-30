@@ -29,6 +29,7 @@ namespace PaiMengLauncher.Services
         private long _lastFrameTimestamp;
 
         private int _targetPid = 0;
+        private int _samplingActive = 0;
         private TraceEventSession? _etwSession;
 
         private int _currentFps = 0;
@@ -115,6 +116,15 @@ namespace PaiMengLauncher.Services
 
         [DllImport("user32.dll")]
         private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, bool bErase);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
         [DllImport("user32.dll")]
         private static extern void PostQuitMessage(int nExitCode);
@@ -234,10 +244,18 @@ namespace PaiMengLauncher.Services
             int generation;
             lock (_lifecycleLock)
             {
-                if (_isRunning) return;
+                if (_isRunning)
+                {
+                    if (_targetPid == targetProcessId || IsTargetAlive(_targetPid)) return;
+                    // The previous target exited but the one-second monitor has not
+                    // noticed yet. Retire that generation now and bind the new PID
+                    // instead of dropping this request.
+                    StopOverlay();
+                }
                 generation = ++_runVersion;
                 _isRunning = true;
                 _targetPid = targetProcessId;
+                Volatile.Write(ref _samplingActive, 0);
                 _etwFrameCount = 0;
                 Volatile.Write(ref _etwState, EtwStarting);
                 _currentFps = 0;
@@ -332,6 +350,35 @@ namespace PaiMengLauncher.Services
         private bool IsCurrentRun(int generation) =>
             Volatile.Read(ref _runVersion) == generation && Volatile.Read(ref _isRunning);
 
+        private static bool IsTargetAlive(int pid)
+        {
+            if (pid <= 0) return false;
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                return !process.HasExited;
+            }
+            catch (ArgumentException) { return false; }
+            catch (InvalidOperationException) { return false; }
+        }
+
+        private static bool IsTargetForeground(int pid)
+        {
+            if (pid <= 0) return false;
+            IntPtr foreground = GetForegroundWindow();
+            if (foreground == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(foreground, out uint foregroundPid);
+            return foregroundPid == (uint)pid;
+        }
+
+        private void UpdateOverlayVisibility(int generation, bool active)
+        {
+            if (!IsCurrentRun(generation)) return;
+            IntPtr hwnd = Volatile.Read(ref _overlayHwnd);
+            if (hwnd != IntPtr.Zero)
+                ShowWindow(hwnd, active ? 4 : 0); // SW_SHOWNOACTIVATE / SW_HIDE
+        }
+
         private void MonitorEtwEvents(int generation)
         {
             Log("ETW DXGI Monitor Thread Started.");
@@ -352,7 +399,8 @@ namespace PaiMengLauncher.Services
                 {
                     try
                     {
-                        if (IsCurrentRun(generation) && data.ProcessID == Volatile.Read(ref _targetPid))
+                        if (IsCurrentRun(generation) && Volatile.Read(ref _samplingActive) != 0
+                            && data.ProcessID == Volatile.Read(ref _targetPid))
                         {
                             if ((int)data.ID == 42 || string.Equals(data.EventName, "DXGIPresent/Start",
                                     StringComparison.OrdinalIgnoreCase))
@@ -420,22 +468,25 @@ namespace PaiMengLauncher.Services
                     var targetPid = Volatile.Read(ref _targetPid);
                     if (targetPid > 0)
                     {
-                        try
-                        {
-                            using var process = Process.GetProcessById(targetPid);
-                            if (process.HasExited)
-                            {
-                                Log("Target process exited, terminating monitor.");
-                                StopOverlay();
-                                break;
-                            }
-                        }
-                        catch (ArgumentException)
+                        using var process = TryGetProcess(targetPid);
+                        if (process is null || process.HasExited)
                         {
                             Log("Target process exited, terminating monitor.");
                             StopOverlay();
                             break;
                         }
+                    }
+
+                    bool foreground = targetPid > 0 && IsTargetForeground(targetPid);
+                    UpdateOverlayVisibility(generation, foreground);
+                    Volatile.Write(ref _samplingActive, foreground ? 1 : 0);
+                    if (!foreground)
+                    {
+                        // Game minimized or another app is in use: do not enumerate
+                        // GPU instances, accumulate frames or paint the overlay.
+                        lastSystemTime = 0;
+                        Thread.Sleep(500);
+                        continue;
                     }
 
                     if (GetSystemTimes(out var idle, out var kernel, out var user))
@@ -578,6 +629,8 @@ namespace PaiMengLauncher.Services
                     _overlayHwnd = hwnd;
                     _lastFrameTimestamp = Stopwatch.GetTimestamp();
                 }
+                if (!IsTargetForeground(Volatile.Read(ref _targetPid)))
+                    ShowWindow(hwnd, 0);
                 if (SetTimer(hwnd, (IntPtr)1, 1000, IntPtr.Zero) == IntPtr.Zero)
                 {
                     failed = true;
@@ -620,6 +673,13 @@ namespace PaiMengLauncher.Services
                 case WM_TIMER:
                     if (_overlayHwnd != hWnd) return IntPtr.Zero;
                     var now = Stopwatch.GetTimestamp();
+                    if (Volatile.Read(ref _samplingActive) == 0)
+                    {
+                        Interlocked.Exchange(ref _etwFrameCount, 0);
+                        _lastFrameTimestamp = now;
+                        _currentFps = 0;
+                        return IntPtr.Zero;
+                    }
                     var elapsedSeconds = (now - _lastFrameTimestamp) / (double)Stopwatch.Frequency;
                     var frames = Interlocked.Exchange(ref _etwFrameCount, 0);
                     _lastFrameTimestamp = now;
@@ -655,6 +715,13 @@ namespace PaiMengLauncher.Services
             }
 
             return DefWindowProc(hWnd, msg, wParam, lParam);
+        }
+
+        private static Process? TryGetProcess(int pid)
+        {
+            try { return Process.GetProcessById(pid); }
+            catch (ArgumentException) { return null; }
+            catch (InvalidOperationException) { return null; }
         }
     }
 }

@@ -32,7 +32,7 @@ public static class SettingsSectionIds
     public const string StoragePaths = "StoragePathItem";
     public const string Updates = "UpdateItem";
     public const string About = "AboutItem";
-    public const string SecurityAuth = "SecurityAuthItem";
+    public const string Privacy = "PrivacyItem";
     public const string Mcp = "McpItem";
 }
 
@@ -77,7 +77,7 @@ public partial class SettingsViewModel
         RegisterSection(SettingsSectionIds.StartupSound, LoadStartupSoundSectionAsync);
         RegisterSection(SettingsSectionIds.AdvancedOptions, LoadAdvancedOptionsSectionAsync);
         RegisterSection(SettingsSectionIds.StoragePaths, LoadStoragePathSectionAsync);
-        RegisterSection(SettingsSectionIds.SecurityAuth, LoadSecurityAuthSectionAsync);
+        RegisterSection(SettingsSectionIds.Privacy, () => Task.CompletedTask);
         RegisterSection(SettingsSectionIds.Mcp, () => Task.CompletedTask);
     }
 

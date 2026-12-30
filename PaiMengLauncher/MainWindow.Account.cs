@@ -51,6 +51,7 @@ public sealed partial class MainWindow
         }
 
         var role = GameRoleSelection.Current(entry);
+        var privacy = App.GetService<PrivacySettingsService>();
         var nickname = entry.Nickname;
         if (string.IsNullOrWhiteSpace(nickname))
             nickname = role?.nickname ?? string.Empty;
@@ -67,19 +68,26 @@ public sealed partial class MainWindow
 
         ApplyAccountAvatarPendant(_showAccountAvatarPendant ? entry.AvatarPendantUrl : null);
 
-        AccountNavText.Text = nickname;
-        AccountFlyoutNickname.Text = nickname;
-        AccountFlyoutCommunityUid.Text = FormatAccountValue(entry.Stuid);
-        AccountFlyoutGameUid.Text = FormatAccountValue(role?.game_uid ?? entry.GameUid);
+        var displayNickname = privacy.HideMiyousheName ? privacy.HiddenValue : nickname;
+        AccountNavText.Text = displayNickname;
+        AccountFlyoutNickname.Text = displayNickname;
+        AccountFlyoutCommunityUid.Text = privacy.HideMiyousheUid
+            ? privacy.HiddenValue
+            : FormatAccountValue(entry.Stuid);
+        AccountFlyoutGameUid.Text = privacy.HideGameUid
+            ? privacy.HiddenValue
+            : FormatAccountValue(role?.game_uid ?? entry.GameUid);
         var regionName = role?.region_name;
         AccountFlyoutServer.Text = !string.IsNullOrWhiteSpace(regionName)
             ? regionName
             : (entry.ServerType == "os" || entry.Id.StartsWith("os_", StringComparison.Ordinal)
                 ? "Account_Server_Global".GetLocalized()
                 : "Account_Server_CN".GetLocalized());
-        AccountFlyoutLevel.Text = role != null && role.level > 0
-            ? role.level.ToString()
-            : "Common_None".GetLocalized();
+        AccountFlyoutLevel.Text = privacy.HideGameLevel
+            ? privacy.HiddenValue
+            : role != null && role.level > 0
+                ? role.level.ToString()
+                : "Common_None".GetLocalized();
         AccountFlyoutProfilePanel.Visibility = Visibility.Visible;
         AccountFlyoutGuestPanel.Visibility = Visibility.Collapsed;
     }
@@ -326,13 +334,16 @@ public sealed partial class MainWindow
             Placement = FlyoutPlacementMode.RightEdgeAlignedBottom
         };
         var activeId = _accountManager.ActiveAccountId;
+        var privacy = App.GetService<PrivacySettingsService>();
         foreach (var account in _accountManager.GetAllAccounts())
         {
             var nickname = string.IsNullOrWhiteSpace(account.Nickname) ? account.Stuid : account.Nickname;
+            var displayNickname = privacy.HideMiyousheName ? privacy.HiddenValue : nickname;
+            var displayUid = privacy.HideMiyousheUid ? privacy.HiddenValue : account.Stuid;
             var item = new RadioMenuFlyoutItem
             {
                 FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["AppGlobalFont"],
-                Text = $"{nickname} · {account.Stuid}",
+                Text = $"{displayNickname} · {displayUid}",
                 GroupName = "AccountSwitch",
                 IsChecked = account.Id == activeId
             };
@@ -374,6 +385,7 @@ public sealed partial class MainWindow
             Placement = FlyoutPlacementMode.RightEdgeAlignedBottom
         };
         var entry = _accountManager.GetActiveAccountEntry();
+        var privacy = App.GetService<PrivacySettingsService>();
         var roles = entry == null
             ? new List<GameRoleInfo>()
             : GameRoleSelection.Filter(entry.GameRoles ?? [], entry.ServerType);
@@ -381,9 +393,7 @@ public sealed partial class MainWindow
 
         foreach (var role in roles)
         {
-            var label = string.IsNullOrWhiteSpace(role.nickname)
-                ? role.game_uid
-                : $"{role.nickname} · {role.region_name} · {role.game_uid}";
+            var label = GameRoleDisplay.BoundRole(role, privacy);
             var item = new RadioMenuFlyoutItem
             {
                 FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["AppGlobalFont"],

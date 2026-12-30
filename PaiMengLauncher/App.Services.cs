@@ -45,6 +45,7 @@ public partial class App
                 services.AddSingleton<AchievementRepository>();
 
                 services.AddSingleton<ILocalSettingsService, LocalSettingsService>();
+                services.AddSingleton<PrivacySettingsService>();
                 services.AddSingleton<IThemeSelectorService, ThemeSelectorService>();
                 services.AddSingleton<IAutoThemeColorService, AutoThemeColorService>();
 
@@ -185,8 +186,6 @@ public partial class App
                 services.AddSingleton<Services.GameServer.GameUpdateService>();
 
                 services.AddSingleton<DeveloperAuthorizationService>();
-                services.AddSingleton<Services.CodeSigning.CodeSigningTrustService>();
-                services.AddSingleton<Services.CodeSigning.ModTrustGate>();
                 services.AddSingleton<ICloudSyncService, CloudSyncService>();
                 services.AddSingleton<IHutaoCloudService, HutaoCloudService>();
 

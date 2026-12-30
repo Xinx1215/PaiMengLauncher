@@ -206,7 +206,10 @@ public partial class MainViewModel
             case PostLaunchBehavior.MinimizeToTray:
                 _dispatcherQueue.TryEnqueue(() =>
                 {
-                    App.MainWindow.Hide();
+                    if (App.MainWindow is MainWindow mainWindow)
+                        mainWindow.HideToTray();
+                    else
+                        App.MainWindow.Hide();
                 });
                 break;
 
@@ -252,7 +255,7 @@ public partial class MainViewModel
     private async Task<bool> CheckGameProcessRunningAsync(bool forceRefresh = false)
     {
         var now = DateTimeOffset.UtcNow;
-        var currentInterval = IsGameRunning ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(1);
+        var currentInterval = IsGameRunning ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(4);
 
         if (!forceRefresh && now - _lastGameProcessCheck < currentInterval)
         {
@@ -360,7 +363,7 @@ public partial class MainViewModel
                 DebugLog.Info("MainViewModel.Game", $"Process monitor error: {ex.Message}");
             }
 
-            int checkDelay = IsGameRunning ? 1000 : 1000;
+            int checkDelay = IsGameRunning ? 1000 : 4000;
             await Task.Delay(checkDelay, token);
         }
     }

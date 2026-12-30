@@ -272,8 +272,17 @@ public sealed partial class MainWindow
         }
     }
 
+    private CancellationTokenSource? _navigationCts;
+
     internal async void NavigateToPage(string viewModelTag, bool force = false)
     {
+        // Rapid clicks share the 300ms exit animation. Cancel the older request
+        // so an earlier click can never navigate after the latest one.
+        _navigationCts?.Cancel();
+        _navigationCts?.Dispose();
+        var navigationCts = new CancellationTokenSource();
+        _navigationCts = navigationCts;
+        var navigationToken = navigationCts.Token;
         viewModelTag = GetCurrentNavTag(viewModelTag);
         if (!force && !IsNavItemVisible(viewModelTag))
         {
@@ -320,9 +329,19 @@ public sealed partial class MainWindow
                 if (exitStoryboard != null)
                 {
                     exitStoryboard.Begin();
-                    await Task.Delay(300);
+                    try
+                    {
+                        await Task.Delay(300, navigationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
                 }
             }
+
+            if (navigationToken.IsCancellationRequested)
+                return;
 
             try
             {
@@ -424,48 +443,6 @@ public sealed partial class MainWindow
             if (ContentFrame.Content is Views.SettingsPage settingsPage)
             {
                 await settingsPage.NavigateToCheckinSettingsAsync();
-                return;
-            }
-
-            await Task.Delay(100);
-        }
-    }
-
-    public async Task NavigateToSettingsTrustSectionAsync()
-    {
-        if (_isExit) return;
-        try
-        {
-            Activate();
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            return;
-        }
-
-        for (var i = 0; i < 40 && !_isMainUiLoaded; i++)
-        {
-            await Task.Delay(100);
-        }
-
-        var settingsItem = NavigationView.FooterMenuItems
-            .OfType<NavigationViewItem>()
-            .FirstOrDefault(item => item.Tag?.ToString() == "PaiMengLauncher.ViewModels.SettingsViewModel");
-
-        if (settingsItem != null)
-        {
-            NavigationView.SelectedItem = settingsItem;
-        }
-        else
-        {
-            NavigateToPage("PaiMengLauncher.ViewModels.SettingsViewModel");
-        }
-
-        for (var i = 0; i < 40; i++)
-        {
-            if (ContentFrame.Content is Views.SettingsPage settingsPage)
-            {
-                await settingsPage.NavigateToTrustInstallAsync();
                 return;
             }
 

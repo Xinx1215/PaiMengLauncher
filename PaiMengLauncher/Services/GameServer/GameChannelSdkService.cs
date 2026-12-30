@@ -98,6 +98,7 @@ public sealed class GameChannelSdkService
         bool sdkCurrent = await IsInstalledSdkCurrentAsync(gameDir, scheme, package, token).ConfigureAwait(false);
         var deprecatedPaths = deprecated.Select(name => GameServerFileTransaction.ResolvePath(gameDir, name)).ToList();
         string installedStatePath = GameServerFileTransaction.ResolvePath(gameDir, InstalledSdkStateFileName);
+        string configPath = GameServerFileTransaction.ResolvePath(gameDir, GameConstants.CONFIG_FILE_NAME);
         token.ThrowIfCancellationRequested();
         if (sdkCurrent && commitConfiguration is null && deprecatedPaths.All(path => !File.Exists(path)))
         {
@@ -155,22 +156,19 @@ public sealed class GameChannelSdkService
                 .ConfigureAwait(false);
         }
 
+        string manifestPath = GameServerFileTransaction.ResolvePath(gameDir, SdkVersionFileName);
+        var previousSdkPaths = ReadInstalledSdkPaths(gameDir, manifestPath, token);
         var sdkPaths = new HashSet<string>(staged.Keys, StringComparer.OrdinalIgnoreCase);
         if (sdkCurrent && package is not null)
         {
-            foreach (string row in File.ReadLines(Path.Combine(gameDir, SdkVersionFileName)))
-            {
-                token.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(row))
-                {
-                    continue;
-                }
-
-                var item = JsonSerializer.Deserialize<ChannelSdkVersionItem>(row, VersionJsonOptions)
-                           ?? throw new InvalidDataException("GameServer_ChannelSdkConflict".GetLocalized());
-                sdkPaths.Add(GameServerFileTransaction.ResolvePath(gameDir, item.RelativePath));
-            }
+            foreach (string path in previousSdkPaths) sdkPaths.Add(path);
         }
+        var obsoleteSdkPaths = !sdkCurrent
+            ? previousSdkPaths.Where(path => !staged.ContainsKey(path) &&
+                  !path.Equals(installedStatePath, StringComparison.OrdinalIgnoreCase) &&
+                  !path.Equals(configPath, StringComparison.OrdinalIgnoreCase) &&
+                  !path.Equals(manifestPath, StringComparison.OrdinalIgnoreCase)).ToList()
+            : new List<string>();
 
         if (deprecatedPaths.Any(path => sdkPaths.Contains(path) ||
                                         (package is not null && path.Equals(Path.Combine(gameDir, SdkVersionFileName),
@@ -201,6 +199,13 @@ public sealed class GameChannelSdkService
             {
                 transaction.Install(source, destination);
             }
+            if (!sdkCurrent)
+            {
+                foreach (string obsolete in obsoleteSdkPaths)
+                    transaction.Remove(obsolete);
+                if (package is null)
+                    transaction.Remove(manifestPath);
+            }
 
             print?.Invoke("GameServer_ProcessingDeprecatedFiles".GetLocalized());
             foreach (string path in deprecatedPaths)
@@ -210,7 +215,6 @@ public sealed class GameChannelSdkService
 
             if (commitConfiguration is not null)
             {
-                string configPath = Path.Combine(gameDir, GameConstants.CONFIG_FILE_NAME);
                 transaction.Capture(configPath);
                 commitConfiguration();
                 transaction.MarkChanged(configPath);
@@ -241,6 +245,30 @@ public sealed class GameChannelSdkService
 
             throw;
         }
+    }
+
+    private static HashSet<string> ReadInstalledSdkPaths(string gameDir, string manifestPath, CancellationToken token)
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!File.Exists(manifestPath)) return paths;
+        try
+        {
+            foreach (string row in File.ReadLines(manifestPath))
+            {
+                token.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(row)) continue;
+                var item = JsonSerializer.Deserialize<ChannelSdkVersionItem>(row, VersionJsonOptions)
+                           ?? throw new InvalidDataException("GameServer_ChannelSdkConflict".GetLocalized());
+                paths.Add(GameServerFileTransaction.ResolvePath(gameDir, item.RelativePath));
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // A damaged old index cannot be trusted for arbitrary deletions. Legacy
+            // SDK paths are still cleaned explicitly when the target has no package.
+            paths.Clear();
+        }
+        return paths;
     }
 
     private async Task<string> GetCachedPackageAsync(SdkPackage package, Action<string>? print,

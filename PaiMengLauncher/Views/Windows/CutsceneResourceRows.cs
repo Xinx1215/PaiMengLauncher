@@ -69,7 +69,7 @@ internal sealed class CutsceneResourceRow : ObservableObject
     public long DiskBytes => Video?.DiskBytes ?? Audio!.DiskBytes;
     public long DownloadBytes => _downloadBytes;
     public bool CanRemove => Video?.CanRemove ?? Audio!.CanRemove;
-    public bool CanToggle => CanRemove || !IsInstalled || RemoveUnusedTraveler;
+    public bool CanToggle => CanRemove || !IsInstalled;
     public string? ProtectionHint => CanToggle ? null
         : $"Cutscene_Protection_{(Video?.RemovalProtection ?? Audio!.RemovalProtection)}".GetLocalized();
     public bool RemoveUnusedTraveler { get; private set; }
@@ -143,7 +143,7 @@ internal sealed class CutsceneResourceRow : ObservableObject
         if (!IsVideo)
             return;
 
-        if (traveler is null || Video!.Traveler != traveler)
+        if (traveler is null || Video!.Traveler != traveler || !CanRemove)
         {
             if (RemoveUnusedTraveler)
                 IsKept = true;

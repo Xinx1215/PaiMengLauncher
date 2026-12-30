@@ -210,6 +210,42 @@ public sealed class GithubReleaseUpdateTests
     }
 
     [Fact]
+    public async Task ApiUsesDirectFallbackWhenProxyTransportTimesOut()
+    {
+        var primary = new StubHandler(_ => throw new TaskCanceledException("simulated proxy timeout"));
+        var fallback = new StubHandler(_ => JsonResponse(BuildReleaseJson()));
+        using var primaryClient = new HttpClient(primary);
+        using var fallbackClient = new HttpClient(fallback);
+        var client = new GithubReleaseClient(primaryClient, primaryClient, "PaiMengLauncher/1.7.6.0",
+            fallbackApiClient: fallbackClient, fallbackDownloadClient: fallbackClient);
+
+        var update = await client.FetchLatestReleaseAsync();
+
+        Assert.Equal(Version, update.Version);
+        Assert.Equal(1, primary.RequestCount);
+        Assert.Equal(1, fallback.RequestCount);
+    }
+
+    [Fact]
+    public void InstallerHandoffPreservesCustomInstallDirectoryAndRequestsRelaunch()
+    {
+        string arguments = Helpers.UpdateInstallerLaunch.BuildArguments(@"E:\派蒙 启动器\PaiMengLauncher\");
+
+        Assert.Contains("/DIR=\"E:\\派蒙 启动器\\PaiMengLauncher\"", arguments);
+        Assert.Contains("/SILENT", arguments);
+        Assert.Contains("/RELAUNCH=1", arguments);
+        Assert.Contains("/FORCECLOSEAPPLICATIONS", arguments);
+        Assert.DoesNotContain("PaiMengLauncher\\\"", arguments);
+    }
+
+    [Fact]
+    public void InstallerHandoffRejectsRelativeOrEmptyDirectory()
+    {
+        Assert.Throws<ArgumentException>(() => Helpers.UpdateInstallerLaunch.BuildArguments("   "));
+        Assert.Throws<ArgumentException>(() => Helpers.UpdateInstallerLaunch.BuildArguments(@"relative\path"));
+    }
+
+    [Fact]
     public async Task DownloadFallsBackToDirectTransportAfterProxyForbidden()
     {
         var root = CreateTemporaryDirectory();

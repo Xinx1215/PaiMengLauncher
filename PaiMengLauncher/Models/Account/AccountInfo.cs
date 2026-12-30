@@ -17,6 +17,10 @@ public partial class AccountInfo : ObservableObject
     private string _stuid = "";
 
     [ObservableProperty] private string _gameUid = "";
+    // Presentation-only values used by the signed-out saved-account list.
+    // The original nickname and UID remain intact for account operations.
+    [ObservableProperty] private string _privacyNickname = "";
+    [ObservableProperty] private string _privacyGameUid = "";
     [ObservableProperty] private string _server = "";
     [ObservableProperty] private string _avatarUrl = "ms-appx:///Assets/DefaultAvatar.png";
     [ObservableProperty] private string _avatarPendantUrl = "";

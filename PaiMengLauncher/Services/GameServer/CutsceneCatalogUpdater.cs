@@ -23,8 +23,11 @@ internal static partial class CutsceneCatalogUpdater
     // Pin the commit so an upstream branch update cannot silently change the seed schema.
     private const string PublishedCatalogUrl =
         "https://raw.githubusercontent.com/ChiyukiKazama/FufuLauncher/003d87954bfa98d0a3da3ce551ff8a4c43720f13/FufuLauncher/Assets/CutsceneNames.json";
+    // AnimeGameData keeps its current game tables on main. Its master branch is a stale
+    // README-only branch; querying it made online updates silently stay on the old catalog.
+    private const string AnimeGameDataBranch = "main";
     private const string AnimeGameDataRepoApiCommitUrl =
-        "https://api.github.com/repos/DimbreathBot/AnimeGameData/commits/master";
+        "https://api.github.com/repos/DimbreathBot/AnimeGameData/commits/main";
     private const string AnimeGameDataRawBase =
         "https://raw.githubusercontent.com/DimbreathBot/AnimeGameData";
     private const string PublishedDataFallback = "d54f6f0d423ded9d055bb740a3e5f3aa8f2667f1";
@@ -50,6 +53,7 @@ internal static partial class CutsceneCatalogUpdater
         bool ConfirmedByResource);
     private sealed record PendingScene(string Filename, CutsceneVoiceQuestRef? Quest, JsonNode? CuratedTitles = null,
         ulong TitleHash = 0, ulong MainTitleHash = 0);
+    private sealed record UpstreamSnapshot(string Reference, Version? GameVersion);
 
     public static async Task<(byte[]? Bytes, CutsceneNameCatalog Catalog)> PullAndMergeAsync(
         HttpClient httpClient,
@@ -64,17 +68,25 @@ internal static partial class CutsceneCatalogUpdater
         var (publishedBytes, publishedCatalog) = await DownloadWithMirrorsAsync(
             httpClient, PublishedCatalogUrl, CutsceneNameCatalogStore.MaxCatalogBytes, ReadPublishedCatalog, token)
             .ConfigureAwait(false);
-        if (currentCatalog is null && publishedCatalog.VoiceGroups.Count > 0)
-            return (publishedBytes, publishedCatalog);
-
         JsonObject publishedRoot = ParseCatalogRoot(publishedBytes);
         string pinnedRef = GetPublishedDataRef(publishedRoot);
         var (version, videos) = await TryFetchLiveSophonAsync(sophonClient, preferredScheme, token)
             .ConfigureAwait(false);
-        // The published revision is matched to its game version. Upstream master may omit some of its quests.
-        string commitRef = version is not null && version > publishedCatalog.GameVersion
-            ? await TryResolveUpstreamCommitAsync(httpClient, token).ConfigureAwait(false) ?? pinnedRef
-            : pinnedRef;
+        UpstreamSnapshot? upstream = await TryResolveUpstreamSnapshotAsync(httpClient, token).ConfigureAwait(false);
+        Version publishedVersion = publishedCatalog.GameVersion;
+        Version? targetVersion = version;
+        if (upstream?.GameVersion is { } upstreamVersion && upstreamVersion > publishedVersion
+            && (targetVersion is null || upstreamVersion > targetVersion))
+        {
+            targetVersion = upstreamVersion;
+        }
+        // Prefer the current data branch both when live Sophon recognized a newer game and
+        // when the upstream release commit identifies one. If the GitHub API is unavailable,
+        // raw main still lets us fetch current tables when Sophon reported the newer version.
+        bool useLatestUpstream = (version is not null && version >= publishedVersion)
+            || (upstream?.GameVersion is not null && upstream.GameVersion >= publishedVersion);
+        string commitRef = useLatestUpstream ? upstream?.Reference ?? AnimeGameDataBranch : pinnedRef;
+        Version? tableVersion = useLatestUpstream ? targetVersion : null;
 
         QuestTables tables;
         try
@@ -84,6 +96,9 @@ internal static partial class CutsceneCatalogUpdater
         catch (Exception) when (!token.IsCancellationRequested && commitRef != pinnedRef)
         {
             commitRef = pinnedRef;
+            useLatestUpstream = false;
+            targetVersion = version;
+            tableVersion = null;
             tables = await DownloadTablesAsync(httpClient, commitRef, token).ConfigureAwait(false);
         }
 
@@ -102,7 +117,7 @@ internal static partial class CutsceneCatalogUpdater
         }
 
         status?.Report("Cutscene_CatalogMerging".GetLocalized());
-        return merge.Finish(currentCatalog, version, commitRef, textMaps, token);
+        return merge.Finish(currentCatalog, tableVersion, commitRef, textMaps, token);
     }
 
     private static string GetPublishedDataRef(JsonObject publishedRoot)
@@ -708,7 +723,7 @@ internal static partial class CutsceneCatalogUpdater
         return (highestVersion, videos);
     }
 
-    private static async Task<string?> TryResolveUpstreamCommitAsync(HttpClient client, CancellationToken token)
+    private static async Task<UpstreamSnapshot?> TryResolveUpstreamSnapshotAsync(HttpClient client, CancellationToken token)
     {
         try
         {
@@ -726,7 +741,21 @@ internal static partial class CutsceneCatalogUpdater
             {
                 string? sha = shaProp.GetString();
                 if (sha is { Length: 40 } && sha.All(char.IsAsciiHexDigit))
-                    return sha;
+                {
+                    string? message = doc.RootElement.TryGetProperty("commit", out JsonElement commit)
+                        && commit.TryGetProperty("message", out JsonElement messageProp)
+                        && messageProp.ValueKind == JsonValueKind.String
+                        ? messageProp.GetString()
+                        : null;
+                    Version? gameVersion = null;
+                    if (!string.IsNullOrEmpty(message))
+                    {
+                        Match versionMatch = ReleaseVersion().Match(message);
+                        if (versionMatch.Success && Version.TryParse(versionMatch.Groups["version"].Value, out Version? parsed))
+                            gameVersion = parsed;
+                    }
+                    return new UpstreamSnapshot(sha, gameVersion);
+                }
             }
         }
         catch (Exception) when (!token.IsCancellationRequested)
@@ -735,6 +764,9 @@ internal static partial class CutsceneCatalogUpdater
 
         return null;
     }
+
+    [GeneratedRegex(@"(?<![\d.])(?<version>\d+\.\d+\.\d+)(?![\d.])", RegexOptions.CultureInvariant)]
+    private static partial Regex ReleaseVersion();
 
     private static async Task<T> DownloadWithMirrorsAsync<T>(
         HttpClient client, string rawUrl, int maxBytes, Func<byte[], T> parse, CancellationToken token)
@@ -952,13 +984,13 @@ internal static partial class CutsceneCatalogUpdater
     {
         var candidates = new List<(string Name, string Url)>
         {
-            ("GitHub", rawUrl),
             (new Uri(ApiEndpoints.GhProxyBase).Host,
-                ApiEndpoints.BuildMirrorUrl(new Uri(ApiEndpoints.GhProxyBase).Host, rawUrl))
+                ApiEndpoints.BuildMirrorUrl(new Uri(ApiEndpoints.GhProxyBase).Host, rawUrl)),
+            ("GitHub", rawUrl)
         };
 
         var mirrorConfig = new MirrorSiteProvider().LoadConfig();
-        foreach (string domain in mirrorConfig.Mirrors.Take(10))
+        foreach (string domain in mirrorConfig.Mirrors.Take(16).Prepend("github.dpik.top").Prepend("ghfile.geekertao.top"))
         {
             if (string.IsNullOrWhiteSpace(domain))
                 continue;
@@ -1001,12 +1033,40 @@ internal static partial class CutsceneCatalogUpdater
             int id = ReadInt(item, "id");
             if (id <= 0)
                 continue;
-            result[id] = new ChapterMeta(id, ReadString(item, "questType"), ReadInt(item, "cityId"),
+            result[id] = new ChapterMeta(id, ReadChapterQuestType(item), ReadInt(item, "cityId"),
                 ReadHash(item, "chapterTitleTextMapHash"), ReadHash(item, "chapterNumTextMapHash"),
                 ReadHash(item, "chapterImageTitleTextMapHash"));
         }
 
         return result;
+    }
+
+    private static string? ReadChapterQuestType(JsonElement item)
+    {
+        string? plain = ReadString(item, "questType");
+        if (!string.IsNullOrEmpty(plain))
+            return plain;
+
+        // Recent game tables keep the readable questType on most rows but expose the
+        // remaining typing under a changing obfuscated property name. Match the enum
+        // value instead of depending on that generated property name.
+        foreach (JsonProperty property in item.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String)
+                continue;
+            string? style = property.Value.GetString();
+            if (style is null || !style.StartsWith("CHAPTER_STYLE_TYPE_", StringComparison.Ordinal))
+                continue;
+            return style["CHAPTER_STYLE_TYPE_".Length..] switch
+            {
+                "AQ" => "AQ",
+                "ACTIVITY_QUEST" => "EQ",
+                "WORLD_QUEST_RANK_ZERO" => "WQ",
+                "PERSONALLINE" or "COOP_QUEST" or "TRIBAL" => "LQ",
+                _ => null
+            };
+        }
+        return null;
     }
 
     internal static List<QuestInfo> ParseMainQuests(byte[] jsonBytes)

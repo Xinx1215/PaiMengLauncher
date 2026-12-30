@@ -342,6 +342,11 @@ public partial class SettingsViewModel : ObservableRecipient
         get;
     }
 
+    public PrivacySettingsService Privacy
+    {
+        get;
+    }
+
     #endregion
 
     #region 构造函数
@@ -357,7 +362,8 @@ public partial class SettingsViewModel : ObservableRecipient
         IFilePickerService filePickerService,
         INotificationService notificationService,
         AccountManager accountManager,
-        LaunchConfigurationViewModel launchConfiguration)
+        LaunchConfigurationViewModel launchConfiguration,
+        PrivacySettingsService privacySettingsService)
     {
         _themeSelectorService = themeSelectorService;
         _autoThemeColorService = autoThemeColorService;
@@ -370,6 +376,7 @@ public partial class SettingsViewModel : ObservableRecipient
         _notificationService = notificationService;
         _accountManager = accountManager;
         LaunchConfiguration = launchConfiguration;
+        Privacy = privacySettingsService;
         _dispatcherQueue = App.MainWindow.DispatcherQueue;
 
         RegisterSettingSections();
@@ -398,6 +405,17 @@ public partial class SettingsViewModel : ObservableRecipient
         WeakReferenceMessenger.Default.Register<CloudCredentialUpdatedMessage>(this, (r, m) =>
         {
             _dispatcherQueue.TryEnqueue(() => ApplyCloudCredentialState(m));
+        });
+
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (r, m) =>
+        {
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                foreach (CheckinAccountItem account in CheckinAccounts)
+                {
+                    account.ApplyPrivacy(Privacy);
+                }
+            });
         });
 
         SwitchThemeCommand = new RelayCommand<ElementTheme>(async (param) =>

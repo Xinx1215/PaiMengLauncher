@@ -258,63 +258,6 @@ public partial class GameLauncherService
                             logBuilder.AppendLine($"[LaunchFlow] Plugin DLL size check failed: {ex.Message}");
                         }
 
-                        try
-                        {
-                            var trustDecision = _modTrustGate.EvaluateForLoading(targetDllPath);
-                            logBuilder.AppendLine(trustDecision.Mode == CodeSigning.ModTrustEnforcement.Off
-                                ? "[LaunchFlow] Plugin signature verification disabled, skipping trust check"
-                                : $"[LaunchFlow] Signature trust decision: {trustDecision.Result.Status} - {trustDecision.Reason}");
-
-                            if (!trustDecision.Allowed)
-                            {
-                                logBuilder.AppendLine(
-                                    "[LaunchFlow] Strict trust mode blocked the DLL, injection cancelled");
-                                WeakReferenceMessenger.Default.Send(new NotificationMessage(
-                                    "ModTrust_BlockedTitle".GetLocalized(),
-                                    string.Format("ModTrust_BlockedMsg".GetLocalized(), trustDecision.Reason),
-                                    NotificationType.Warning,
-                                    8000));
-
-                                if (_registrySnapshot.HasSnapshot)
-                                {
-                                    try
-                                    {
-                                        _registrySnapshot.RestoreSnapshot();
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        logBuilder.AppendLine(
-                                            $"[LaunchFlow] Registry snapshot restore failed: {ex.Message}");
-                                    }
-                                }
-
-                                var blockedMessage = string.Format("ModTrust_BlockedMsg".GetLocalized(),
-                                    trustDecision.Reason);
-                                var blockedResult = new LaunchResult
-                                {
-                                    Success = false,
-                                    Cancelled = false,
-                                    ErrorMessage = blockedMessage,
-                                    DetailLog = logBuilder.ToString()
-                                };
-                                return blockedResult;
-                            }
-
-                            if (trustDecision.ShouldNotify)
-                            {
-                                WeakReferenceMessenger.Default.Send(new NotificationMessage(
-                                    "ModTrust_WarnTitle".GetLocalized(),
-                                    trustDecision.Reason,
-                                    NotificationType.Warning,
-                                    6000));
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            logBuilder.AppendLine(
-                                $"[LaunchFlow] Signature trust check failed (launch continues): {ex.Message}");
-                        }
-
                         logBuilder.AppendLine($"[LaunchFlow] Preparing DLL injection: '{targetDllPath}'");
                         var elevatedResult = await LaunchViaElevatedProcessAsync(gameExePath, targetDllPath,
                             configMask, arguments, logBuilder, cancellationToken);

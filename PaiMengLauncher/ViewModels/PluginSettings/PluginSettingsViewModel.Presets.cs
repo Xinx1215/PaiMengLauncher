@@ -149,7 +149,8 @@ public partial class PluginSettingsViewModel
         try
         {
             var options = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(preset.FilePath, JsonSerializer.Serialize(preset, options));
+            lock (AtomicFile.SyncRoot)
+                AtomicFile.WriteAllText(preset.FilePath, JsonSerializer.Serialize(preset, options));
             return true;
         }
         catch (Exception ex)

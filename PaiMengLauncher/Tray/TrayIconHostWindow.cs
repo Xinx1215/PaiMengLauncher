@@ -124,6 +124,8 @@ internal sealed class TrayIconHostWindow : Window
             }
             else
             {
+                _pendingFlyout = null;
+                _retryTimer.Stop();
                 DebugLog.Info("TrayIcon", "[TrayIcon] Host content is not ready; flyout was not shown.");
             }
 
@@ -144,8 +146,10 @@ internal sealed class TrayIconHostWindow : Window
         }
         catch (Exception ex)
         {
+            // A failed ShowAt must not keep the 50ms retry timer alive forever.
+            _pendingFlyout = null;
+            _retryTimer.Stop();
             DebugLog.Info("TrayIcon", $"[TrayIcon] Failed to open flyout: {ex.Message}");
-            Trace($"flyout failed: {ex}");
         }
     }
 

@@ -1820,15 +1820,23 @@
                     PointerExited="LaunchButton_PointerExited">
 
                     <Button.ContextFlyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem FontFamily="{StaticResource AppGlobalFont}"
+                        <MenuFlyout Opening="LaunchServerMenuFlyout_Opening">
+                            <MenuFlyoutItem x:Name="SwitchBilibiliItem"
+                                            FontFamily="{StaticResource AppGlobalFont}"
                                             Click="SwitchToBilibili_Click"
                                             Icon="Switch"
                                             Text="{helpers:Loc Key=Home_SwitchBilibili}" />
-                            <MenuFlyoutItem FontFamily="{StaticResource AppGlobalFont}"
+                            <MenuFlyoutItem x:Name="SwitchOfficialItem"
+                                            FontFamily="{StaticResource AppGlobalFont}"
                                             Click="SwitchToOfficial_Click"
                                             Icon="Switch"
                                             Text="{helpers:Loc Key=Home_SwitchOfficial}" />
+                            <MenuFlyoutItem x:Name="SwitchAdvancedItem"
+                                            Visibility="Collapsed"
+                                            FontFamily="{StaticResource AppGlobalFont}"
+                                            Click="SwitchAdvanced_Click"
+                                            Icon="Switch"
+                                            Text="{helpers:Loc Key=Btn_ConvertBetweenGlobalAndCN}" />
                         </MenuFlyout>
                     </Button.ContextFlyout>
 

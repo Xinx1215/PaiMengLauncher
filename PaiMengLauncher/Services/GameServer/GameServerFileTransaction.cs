@@ -72,6 +72,16 @@ internal sealed class GameServerFileTransaction : IDisposable
         _snapshots.Add(path, new Snapshot(backup, attributes));
     }
 
+    /// <summary>Captures an unchanged external backup already made by the caller.</summary>
+    public void CaptureFromBackup(string path, string backupPath)
+    {
+        ResolvePath(_gameDir, Path.GetRelativePath(_gameDir, path));
+        if (_snapshots.ContainsKey(path)) return;
+        if (!File.Exists(path) || !File.Exists(backupPath))
+            throw new FileNotFoundException("The resource backup is unavailable.", backupPath);
+        _snapshots.Add(path, new Snapshot(backupPath, File.GetAttributes(path)));
+    }
+
     public void Remove(string path)
     {
         if (!File.Exists(path))
@@ -90,7 +100,14 @@ internal sealed class GameServerFileTransaction : IDisposable
         Capture(destination);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         MakeWritable(destination);
-        File.Move(source, destination, true);
+        if (string.Equals(Path.GetPathRoot(source), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
+            File.Move(source, destination, true);
+        else
+        {
+            MakeWritable(source);
+            File.Copy(source, destination, overwrite: true);
+            File.Delete(source);
+        }
         MarkChanged(destination);
     }
 

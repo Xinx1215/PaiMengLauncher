@@ -176,10 +176,23 @@ public sealed partial class MainWindow
         HideToTray();
     }
 
-    private void HideToTray()
+    internal void HideToTray()
     {
         this.Hide();
         _memoryOptimizationTimer.Start();
+    }
+
+    internal void ExitForUpdate()
+    {
+        // The verified installer has already been launched. Finish without the
+        // normal close-to-tray path so the installer can replace application files.
+        _isExit = true;
+        try { CleanupWindowResources(); } catch { }
+        try { DisposeTrayIcon(); } catch { }
+        try { Close(); } catch { }
+        // Release every file handle immediately. The installer starts after a
+        // short grace period and replaces the application directory in place.
+        Environment.Exit(0);
     }
 
     private async Task SaveWindowSizeAsync()

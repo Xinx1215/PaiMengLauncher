@@ -11,6 +11,7 @@
     <Compile Include="..\PaiMengLauncher\Services\App\GithubReleaseClient.cs" Link="GithubReleaseClient.cs" />
     <Compile Include="..\PaiMengLauncher\Services\App\GithubReleaseUpdatePolicy.cs" Link="GithubReleaseUpdatePolicy.cs" />
     <Compile Include="..\PaiMengLauncher\Services\App\PeriodicUpdateCheckRunner.cs" Link="PeriodicUpdateCheckRunner.cs" />
+    <Compile Include="..\PaiMengLauncher\Helpers\UpdateInstallerLaunch.cs" Link="UpdateInstallerLaunch.cs" />
     <Compile Include="..\PaiMengLauncher.Tests\GithubReleaseUpdateTests.cs" Link="GithubReleaseUpdateTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />

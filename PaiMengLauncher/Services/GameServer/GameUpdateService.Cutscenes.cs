@@ -402,8 +402,9 @@ public sealed partial class GameUpdateService
             string streamingPath = Path.Combine(catalog.VideoDirectory, video.Name);
             string persistentPath = Path.Combine(catalog.PersistentVideoDirectory, video.Name);
             if (!catalog.Videos.Contains(video) || change.Keep == video.IsInstalled
-                || (change.RemoveUnusedTraveler && (change.Keep || video.Traveler is null))
-                || (!change.Keep && !video.CanRemove && !change.RemoveUnusedTraveler)
+                || (change.RemoveUnusedTraveler && (change.Keep || video.Traveler is null
+                    || !HasInstalledTravelerCounterpart(catalog, video)))
+                || (!change.Keep && !video.CanRemove)
                 || GetCutsceneFileSize(streamingPath) != video.LocalBytes
                 || GetCutsceneFileSize(persistentPath) != video.PersistentBytes)
             {
@@ -459,6 +460,7 @@ public sealed partial class GameUpdateService
         }
 
         // 下载或合并成功后才恢复清单条目；失败时原占位不会被提前从磁盘删除。
+        var restoredItems = new List<CutsceneAlignmentRestoreItem>();
         for (int index = 0; index < restores.Length; index++)
         {
             var item = restores[index];
@@ -478,13 +480,17 @@ public sealed partial class GameUpdateService
 
             await RestoreAssetAsync(catalog, item.Asset, item.Source, item.Name, item.StreamingPath, progress, token)
                 .ConfigureAwait(false);
-            // 媒体已通过大小与 MD5 校验并提交。清单补写不再响应普通取消；
-            // 若进程在此处中断，下次扫描会自动补齐（见 ReconcileRestoredMediaAsync）。
-            await CutsceneManifestAlignmentService.RestoreEntriesAsync(
-                catalog, [new CutsceneAlignmentRestoreItem(item.RemoteName, item.Asset.AssetHashMd5)], CancellationToken.None)
-                .ConfigureAwait(false);
+            restoredItems.Add(new CutsceneAlignmentRestoreItem(item.RemoteName, item.Asset.AssetHashMd5));
             if (File.Exists(item.PersistentPath) && CutsceneProtectionService.IsZeroPlaceholder(item.PersistentPath))
                 CutsceneProtectionService.UnlockFile(item.PersistentPath, deleteFile: true);
+        }
+        if (restoredItems.Count > 0)
+        {
+            // Batch the manifest update so a restore does not rewrite and back up the
+            // whole version manifest once per clip. If the process exits before this
+            // commit, the next scan reconciles the already verified media.
+            await CutsceneManifestAlignmentService.RestoreEntriesAsync(
+                catalog, restoredItems, CancellationToken.None).ConfigureAwait(false);
         }
 
         var removals = pendingItems.Where(item => !item.Keep).Select(item => new CutsceneAlignmentTarget(
@@ -497,11 +503,13 @@ public sealed partial class GameUpdateService
             item.Asset.AssetHashMd5)).ToArray();
         if (removals.Length > 0)
         {
+            var justRestored = restoredItems.Select(item => item.RemoteName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var placeholders = new List<CutsceneAlignmentTarget>();
             foreach (var video in catalog.Videos)
             {
                 if (video.LocalBytes == 0 && video.PersistentBytes == 0
-                    && video.LocalState == CutsceneLocalState.StubbedLocked)
+                    && video.LocalState == CutsceneLocalState.StubbedLocked
+                    && !justRestored.Contains($"StandaloneWindows64/{video.Name}"))
                     placeholders.Add(new CutsceneAlignmentTarget(
                         $"StandaloneWindows64/{video.Name}",
                         Path.Combine(catalog.VideoDirectory, video.Name),
@@ -511,7 +519,8 @@ public sealed partial class GameUpdateService
             foreach (var audio in catalog.Audios)
             {
                 if (audio.LocalBytes == 0 && audio.PersistentBytes == 0
-                    && audio.LocalState == CutsceneLocalState.StubbedLocked)
+                    && audio.LocalState == CutsceneLocalState.StubbedLocked
+                    && !justRestored.Contains(audio.RelativePath))
                 {
                     string rel = audio.RelativePath.Replace('/', Path.DirectorySeparatorChar);
                     placeholders.Add(new CutsceneAlignmentTarget(
@@ -528,6 +537,27 @@ public sealed partial class GameUpdateService
             foreach (string leftover in aligned.Warnings)
                 DebugLog.Warn(nameof(GameUpdateService), $"暂存资源将在下次操作时重试清理: {leftover}");
         }
+    }
+
+    private static bool HasInstalledTravelerCounterpart(CutsceneCatalog catalog, CutsceneAsset video)
+    {
+        if (video.Traveler is not { } traveler) return false;
+        string stem = Path.GetFileNameWithoutExtension(video.Name);
+        ReadOnlySpan<(string Aether, string Lumine)> pairs = [("_Boy", "_Girl"), ("_PlayerBoy", "_PlayerGirl")];
+        foreach (var pair in pairs)
+        {
+            string? counterpart = null;
+            if (stem.EndsWith(pair.Aether, StringComparison.OrdinalIgnoreCase))
+                counterpart = stem[..^pair.Aether.Length] + pair.Lumine + ".usm";
+            else if (stem.EndsWith(pair.Lumine, StringComparison.OrdinalIgnoreCase))
+                counterpart = stem[..^pair.Lumine.Length] + pair.Aether + ".usm";
+            if (counterpart is null) continue;
+            return catalog.Videos.Any(candidate => !ReferenceEquals(candidate, video)
+                && candidate.Traveler is not null && candidate.Traveler != traveler
+                && candidate.IsInstalled
+                && string.Equals(Path.GetFileName(candidate.Name), counterpart, StringComparison.OrdinalIgnoreCase));
+        }
+        return false;
     }
 
     internal async Task<int> RestoreLatestCutsceneAlignmentBackupAsync(CutsceneCatalog catalog,

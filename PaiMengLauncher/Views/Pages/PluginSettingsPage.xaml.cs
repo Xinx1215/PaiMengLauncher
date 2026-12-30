@@ -277,22 +277,6 @@ public sealed partial class PluginSettingsPage : Page
         }
     }
 
-    private async void OnInstallSignatureClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (App.MainWindow is MainWindow mainWindow)
-            {
-                await mainWindow.NavigateToSettingsTrustSectionAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            DebugLog.Info("PluginSettingsPage",
-                $"[PluginSettings] Failed to navigate to signature install: {ex.Message}");
-        }
-    }
-
     private void MoveDirectorySafe(string sourceDir, string destDir)
     {
         Directory.CreateDirectory(destDir);

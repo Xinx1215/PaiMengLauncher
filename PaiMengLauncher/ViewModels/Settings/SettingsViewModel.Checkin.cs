@@ -184,7 +184,7 @@ public partial class SettingsViewModel
                 var cloudTokenObj = await _localSettingsService.ReadSettingAsync(cloudTokenKey);
                 bool hasCloudCredential = !string.IsNullOrEmpty(cloudTokenObj?.ToString());
 
-                accounts.Add(new CheckinAccountItem
+                var item = new CheckinAccountItem
                 {
                     AccountId = entry.Id,
                     Options = await store.LoadAccountAsync(entry.Id),
@@ -192,7 +192,9 @@ public partial class SettingsViewModel
                     Nickname = nickname,
                     IsSelected = !disabledUids.Contains(uid),
                     HasCloudCredential = hasCloudCredential
-                });
+                };
+                item.ApplyPrivacy(Privacy);
+                accounts.Add(item);
             }
 
             var selectedId = SelectedCheckinAccount?.AccountId ?? _accountManager.ActiveAccountId;

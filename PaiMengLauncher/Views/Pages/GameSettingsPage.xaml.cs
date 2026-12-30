@@ -7,6 +7,8 @@ using System.Diagnostics;
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
 using PaiMengLauncher.Services;
+using PaiMengLauncher.Messages;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
@@ -55,6 +57,7 @@ public sealed partial class GameSettingsPage : Page
         _accountStore = new GameAccountStore(AppPaths.GameAccountsFile);
 
         Loaded += GameSettingsPage_Loaded;
+        Unloaded += (_, _) => WeakReferenceMessenger.Default.Unregister<GameServerSchemeChangedMessage>(this);
     }
 
     #endregion
@@ -63,6 +66,15 @@ public sealed partial class GameSettingsPage : Page
 
     private async void GameSettingsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        WeakReferenceMessenger.Default.Unregister<GameServerSchemeChangedMessage>(this);
+        WeakReferenceMessenger.Default.Register<GameServerSchemeChangedMessage>(this, (_, change) =>
+        {
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                try { await LoadGameInfoAsync(change.GameDir); }
+                catch (Exception ex) { DebugLog.Info("GameSettingsPage", "Refresh after server change failed: " + ex.Message); }
+            });
+        });
         EntranceStoryboard.Begin();
         DebugLog.Info("GameSettingsPage", "[Debug] GameSettingsPage_Loaded started");
 

@@ -4,6 +4,7 @@ Licensed under the MIT License.
 */
 
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -26,6 +27,7 @@ public partial class AccountViewModel : ObservableRecipient
     private readonly INotificationService _notificationService;
     private readonly Microsoft.UI.Dispatching.DispatcherQueue _dispatcherQueue;
     private readonly AccountManager _accountManager;
+    private readonly PrivacySettingsService _privacySettings;
     private int _loadVersion;
     private string? _lastNotifiedAccountId;
     private volatile bool _isDisposed;
@@ -37,6 +39,8 @@ public partial class AccountViewModel : ObservableRecipient
     public void Cleanup()
     {
         _isDisposed = true;
+        if (CurrentAccount != null)
+            CurrentAccount.PropertyChanged -= OnCurrentAccountPropertyChanged;
         WeakReferenceMessenger.Default.UnregisterAll(this);
         Interlocked.Increment(ref _loadVersion);
     }
@@ -70,9 +74,34 @@ public partial class AccountViewModel : ObservableRecipient
     public bool HasSavedAccounts => SavedAccounts.Count > 0;
 
     public bool HasCommunityData => UserFullInfo?.data?.user_info?.achieve != null;
-    public string CommunityLikeCount => GetAchieveValue("like_num");
-    public string CommunityPostCount => GetAchieveValue("post_num");
-    public string CommunityReplyCount => GetAchieveValue("replypost_num");
+    public string CommunityLikeCount => _privacySettings.HideCommunityLikes
+        ? _privacySettings.HiddenValue
+        : GetAchieveValue("like_num");
+    public string CommunityPostCount => _privacySettings.HideCommunityPosts
+        ? _privacySettings.HiddenValue
+        : GetAchieveValue("post_num");
+    public string CommunityReplyCount => _privacySettings.HideCommunityReplies
+        ? _privacySettings.HiddenValue
+        : GetAchieveValue("replypost_num");
+
+    public string ProfileNickname => _privacySettings.HideMiyousheName
+        ? _privacySettings.HiddenValue
+        : CurrentAccount?.Nickname ?? "";
+    public string ProfileMiyousheUid => _privacySettings.HideMiyousheUid
+        ? _privacySettings.HiddenValue
+        : CurrentAccount?.GameUidDisplay ?? "";
+    public string ProfileLevel => _privacySettings.HideGameLevel
+        ? _privacySettings.HiddenValue
+        : CurrentAccount?.LevelDisplay ?? "";
+    public string ProfileGenderText => _privacySettings.HideGender
+        ? _privacySettings.HiddenValue
+        : CurrentAccount?.GenderText ?? "";
+    public string ProfileGenderIcon => _privacySettings.HideGender
+        ? string.Empty
+        : CurrentAccount?.GenderIcon ?? "";
+    public string ProfileIpRegion => _privacySettings.HideIpRegion
+        ? _privacySettings.HiddenValue
+        : CurrentAccount?.IpRegion ?? "";
 
     private string GetAchieveValue(string key) =>
         UserFullInfo?.data?.user_info?.achieve is { } achieve && achieve.TryGetValue(key, out var val) && !string.IsNullOrEmpty(val)
@@ -81,6 +110,8 @@ public partial class AccountViewModel : ObservableRecipient
 
 
     public List<GameRoleInfo>? BoundRoles => GameRolesInfo?.data?.list;
+    public List<BoundRoleDisplayItem> BoundRoleItems =>
+        (BoundRoles ?? []).Select(role => new BoundRoleDisplayItem(role, _privacySettings)).ToList();
 
     public bool HasBoundRoles => BoundRoles is { Count: > 0 };
 
@@ -146,7 +177,8 @@ public partial class AccountViewModel : ObservableRecipient
         IUserInfoService userInfoService,
         INavigationService navigationService,
         INotificationService notificationService,
-        AccountManager accountManager)
+        AccountManager accountManager,
+        PrivacySettingsService privacySettings)
     {
         _localSettingsService = localSettingsService;
         _userInfoService = userInfoService;
@@ -154,6 +186,9 @@ public partial class AccountViewModel : ObservableRecipient
         _notificationService = notificationService;
         _dispatcherQueue = App.MainWindow.DispatcherQueue;
         _accountManager = accountManager;
+        _privacySettings = privacySettings;
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (_, _) =>
+            RunOnUIThread(NotifyPrivacyDisplayChanged));
         WeakReferenceMessenger.Default.Register<GameRoleChangedMessage>(this, (r, m) =>
             RunOnUIThread(() =>
             {
@@ -198,5 +233,38 @@ public partial class AccountViewModel : ObservableRecipient
             {
                 if (!_isDisposed) action();
             });
+    }
+
+    partial void OnCurrentAccountChanged(AccountInfo? oldValue, AccountInfo? newValue)
+    {
+        if (oldValue != null)
+            oldValue.PropertyChanged -= OnCurrentAccountPropertyChanged;
+        if (newValue != null)
+            newValue.PropertyChanged += OnCurrentAccountPropertyChanged;
+        NotifyProfileChanged();
+    }
+
+    private void OnCurrentAccountPropertyChanged(object? sender, PropertyChangedEventArgs e) =>
+        NotifyProfileChanged();
+
+    private void NotifyProfileChanged()
+    {
+        OnPropertyChanged(nameof(ProfileNickname));
+        OnPropertyChanged(nameof(ProfileMiyousheUid));
+        OnPropertyChanged(nameof(ProfileLevel));
+        OnPropertyChanged(nameof(ProfileGenderText));
+        OnPropertyChanged(nameof(ProfileGenderIcon));
+        OnPropertyChanged(nameof(ProfileIpRegion));
+    }
+
+    private void NotifyPrivacyDisplayChanged()
+    {
+        NotifyProfileChanged();
+        OnPropertyChanged(nameof(CommunityLikeCount));
+        OnPropertyChanged(nameof(CommunityPostCount));
+        OnPropertyChanged(nameof(CommunityReplyCount));
+        OnPropertyChanged(nameof(BoundRoleItems));
+        foreach (var account in SavedAccounts)
+            ApplyPrivacyDisplay(account);
     }
 }

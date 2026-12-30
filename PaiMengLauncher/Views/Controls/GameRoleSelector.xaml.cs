@@ -30,6 +30,7 @@ public sealed partial class GameRoleSelector : UserControl
 
     private readonly AccountManager _accounts = App.GetService<AccountManager>();
     private readonly GameRoleService _roles = App.GetService<GameRoleService>();
+    private readonly PrivacySettingsService _privacy = App.GetService<PrivacySettingsService>();
     private List<GameRoleInfo> _items = new();
     private string? _accountId;
     private bool _updating;
@@ -59,6 +60,8 @@ public sealed partial class GameRoleSelector : UserControl
         });
         WeakReferenceMessenger.Default.Register<GameRolesUpdatedMessage>(this, (r, m) =>
             DispatcherQueue.TryEnqueue(UpdateItems));
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (r, m) =>
+            DispatcherQueue.TryEnqueue(UpdateItems));
         await LoadAsync(true);
     }
 
@@ -73,7 +76,7 @@ public sealed partial class GameRoleSelector : UserControl
             if (Scope != null) _items = _items.DistinctBy(r => r.region).ToList();
             RoleBox.ItemsSource = _items.Select(role =>
                 Scope == null
-                    ? GameRoleDisplay.BoundRole(role)
+                    ? GameRoleDisplay.BoundRole(role, _privacy)
                     : GameRoleDisplay.ServerName(role.region, role.region_name)).ToList();
             var selected = account == null ? null :
                 Scope == null ? GameRoleSelection.Current(account) : Scope.Current(account);

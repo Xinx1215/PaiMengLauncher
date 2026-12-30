@@ -76,7 +76,7 @@ public partial class AccountViewModel
             {
                 if (entry.Id == activeId)
                     continue;
-                SavedAccounts.Add(new AccountInfo
+                var info = new AccountInfo
                 {
                     AccountId = entry.Id,
                     Nickname = entry.Nickname ?? "Common_Unnamed".GetLocalized(),
@@ -84,11 +84,23 @@ public partial class AccountViewModel
                     AvatarUrl = entry.AvatarUrl ?? "ms-appx:///Assets/DefaultAvatar.png",
                     AvatarPendantUrl = IsAvatarPendantEnabled ? entry.AvatarPendantUrl ?? "" : "",
                     GameUid = entry.GameUid ?? ""
-                });
+                };
+                ApplyPrivacyDisplay(info);
+                SavedAccounts.Add(info);
             }
 
             OnPropertyChanged(nameof(HasSavedAccounts));
         });
+    }
+
+    private void ApplyPrivacyDisplay(AccountInfo account)
+    {
+        account.PrivacyNickname = _privacySettings.HideMiyousheName
+            ? _privacySettings.HiddenValue
+            : account.Nickname;
+        account.PrivacyGameUid = _privacySettings.HideMiyousheUid
+            ? _privacySettings.HiddenValue
+            : account.GameUid;
     }
 
     private async Task LoadAccountInfo()

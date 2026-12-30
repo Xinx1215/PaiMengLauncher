@@ -406,6 +406,11 @@ public sealed partial class MainWindow : WindowEx
             dispatcherQueue.TryEnqueue(RefreshAccountMenu);
         });
 
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (_, _) =>
+        {
+            dispatcherQueue.TryEnqueue(RefreshAccountMenu);
+        });
+
         _memoryOptimizationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _memoryOptimizationTimer.Tick += OnMemoryOptimizationTick!;
 

@@ -5,6 +5,7 @@ Licensed under the MIT License.
 
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Models.MiHoYo;
+using PaiMengLauncher.Services;
 
 namespace PaiMengLauncher.Helpers;
 
@@ -19,6 +20,12 @@ public static class GameRoleDisplay
 
     public static string BoundRole(GameRoleInfo role) =>
         $"{role.nickname} · {role.game_uid} · {ServerName(role.region, role.region_name)} · Lv. {role.level}";
+
+    public static string BoundRole(GameRoleInfo role, PrivacySettingsService privacy) =>
+        $"{(privacy.HideGameName ? privacy.HiddenValue : role.nickname)} · " +
+        $"{(privacy.HideGameUid ? privacy.HiddenValue : role.game_uid)} · " +
+        $"{ServerName(role.region, role.region_name)} · " +
+        $"{(privacy.HideGameLevel ? privacy.HiddenValue : $"Lv. {role.level}")}";
 
     public static string Archive(string uid) => $"{uid} · {ServerName(ServerRegion.Resolve(uid))}";
 

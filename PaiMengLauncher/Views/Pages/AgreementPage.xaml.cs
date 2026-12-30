@@ -4,7 +4,6 @@ Licensed under the MIT License.
 */
 
 using PaiMengLauncher.Helpers;
-using PaiMengLauncher.Services.CodeSigning;
 using PaiMengLauncher.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,7 +17,6 @@ namespace PaiMengLauncher.Views
             Agreement,
             IconCheck,
             DataDir,
-            Trust,
             Complete
         }
 
@@ -28,7 +26,6 @@ namespace PaiMengLauncher.Views
         private bool _measuringAgreement;
         private bool _hasEntered;
         private bool _isTransitioning;
-        private bool _isFinishing;
         private bool _isRestarting;
 
         public AgreementViewModel ViewModel
@@ -45,13 +42,11 @@ namespace PaiMengLauncher.Views
 
         private OnboardingStep CurrentStep => ViewModel.IsCompleteMode
             ? OnboardingStep.Complete
-            : ViewModel.IsTrustMode
-                ? OnboardingStep.Trust
-                : ViewModel.IsDataDirMode
-                    ? OnboardingStep.DataDir
-                    : ViewModel.IsIconCheckMode
-                        ? OnboardingStep.IconCheck
-                        : OnboardingStep.Agreement;
+            : ViewModel.IsDataDirMode
+                ? OnboardingStep.DataDir
+                : ViewModel.IsIconCheckMode
+                    ? OnboardingStep.IconCheck
+                    : OnboardingStep.Agreement;
 
         private IReadOnlyList<FrameworkElement> GetStepItems(OnboardingStep step)
         {
@@ -59,7 +54,6 @@ namespace PaiMengLauncher.Views
             {
                 OnboardingStep.IconCheck => OnboardingMotion.CollectVisible(IconCheckSection),
                 OnboardingStep.DataDir => OnboardingMotion.CollectVisible(DataDirSection),
-                OnboardingStep.Trust => OnboardingMotion.CollectVisible(TrustSection),
                 OnboardingStep.Complete => GetCompleteBadgeItems(),
                 _ => new FrameworkElement[]
                 {
@@ -85,7 +79,6 @@ namespace PaiMengLauncher.Views
 
             items.AddRange(OnboardingMotion.CollectVisible(IconCheckSection));
             items.AddRange(OnboardingMotion.CollectVisible(DataDirSection));
-            items.AddRange(OnboardingMotion.CollectVisible(TrustSection));
             items.AddRange(GetCompleteBadgeItems());
             items.AddRange(GetWelcomeItems());
 
@@ -232,8 +225,8 @@ namespace PaiMengLauncher.Views
         private async void OnDataDirNextClick(object sender, RoutedEventArgs e)
         {
             if (!await ViewModel.TryPrepareDataDirStepAsync()) return;
-
-            await AdvanceAsync(ViewModel.EnterTrustStep);
+            if (!await ViewModel.SaveAgreementAcceptedAsync()) return;
+            await AdvanceAsync(ViewModel.EnterCompleteStep);
         }
 
         private void OnAgreementScrollChanged(object sender, ScrollViewerViewChangedEventArgs e)
@@ -241,62 +234,6 @@ namespace PaiMengLauncher.Views
             if (_measuringAgreement) return;
             var sv = (ScrollViewer)sender;
             ViewModel.Agreement.OnScroll(sv.VerticalOffset, sv.ScrollableHeight);
-        }
-
-        private async void OnTrustInstallClick(object sender, RoutedEventArgs e)
-        {
-            if (_isFinishing) return;
-            _isFinishing = true;
-
-            try
-            {
-                var service = App.GetService<CodeSigningTrustService>();
-                var result = await TrustInstallFlow.InstallAsync(service, XamlRoot, TrustStoreScope.CurrentUser);
-
-                if (result == null)
-                {
-                    _isFinishing = false;
-                    return;
-                }
-
-                TrustStatusText.Text = result.Message;
-
-                if (!result.Ok)
-                {
-                    _isFinishing = false;
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLog.Info("AgreementPage", $"[Agreement] Failed to install platform certificate: {ex}");
-                TrustStatusText.Text = string.Format("Agreement_InstallFailed_Format".GetLocalized(), ex.Message);
-                _isFinishing = false;
-                return;
-            }
-
-            await FinishTrustStepAsync();
-            _isFinishing = false;
-        }
-
-        private async void OnTrustSkipClick(object sender, RoutedEventArgs e)
-        {
-            if (_isFinishing) return;
-            _isFinishing = true;
-
-            await FinishTrustStepAsync();
-            _isFinishing = false;
-        }
-
-        private async Task FinishTrustStepAsync()
-        {
-            if (!await ViewModel.SaveAgreementAcceptedAsync())
-            {
-                TrustStatusText.Text = "Agreement_SaveFailed".GetLocalized();
-                return;
-            }
-
-            await AdvanceAsync(ViewModel.EnterCompleteStep);
         }
 
         private void OnRestartClick(object sender, RoutedEventArgs e)

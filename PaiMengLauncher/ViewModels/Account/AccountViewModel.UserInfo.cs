@@ -157,6 +157,7 @@ public partial class AccountViewModel
     partial void OnGameRolesInfoChanged(GameRolesResponse? value)
     {
         OnPropertyChanged(nameof(BoundRoles));
+        OnPropertyChanged(nameof(BoundRoleItems));
         NotifyBoundRoleState();
     }
 

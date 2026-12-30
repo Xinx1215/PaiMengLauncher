@@ -401,6 +401,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
     private async Task LoadSettingsAsync()
     {
         QuickFpsSettings? loaded = null;
+        var needsMigrationSave = false;
         try
         {
             var stored = await _settingsService.ReadSettingAsync(SettingsKey).ConfigureAwait(false);
@@ -417,6 +418,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
             if (!string.IsNullOrWhiteSpace(json))
             {
                 loaded = JsonSerializer.Deserialize<QuickFpsSettings>(json);
+                needsMigrationSave = loaded?.SettingsVersion is null && json.Contains("AdjustEnabled", StringComparison.Ordinal);
             }
         }
         catch (Exception ex)
@@ -433,6 +435,11 @@ public sealed class QuickFpsHotkeyService : IDisposable
         }
 
         Volatile.Write(ref _activeSettings, snapshot);
+        if (needsMigrationSave &&
+            !await _settingsService.TrySaveSettingAsync(SettingsKey, snapshot).ConfigureAwait(false))
+        {
+            DebugLog.Info("QuickFpsHotkeyService", "Migrated hotkey defaults could not be persisted");
+        }
     }
 
     private void RestartListener()
@@ -743,6 +750,11 @@ public sealed class QuickFpsHotkeyService : IDisposable
 
                 if (isKeyDown)
                 {
+                    if (HasBlockingModifier(matchedVk))
+                    {
+                        _keyTracker.ReleaseKey(matchedVk);
+                        return;
+                    }
                     if (_keyTracker.TryAcceptKeyDown(matchedVk, Environment.TickCount64))
                     {
                         _keyChannel.Writer.TryWrite(new KeyTrigger(matchedVk, "RawInput"));
@@ -800,6 +812,11 @@ public sealed class QuickFpsHotkeyService : IDisposable
             var isDown = (GetAsyncKeyState(vk) & 0x8000) != 0;
             if (isDown)
             {
+                if (HasBlockingModifier(vk))
+                {
+                    _keyTracker.ReleaseKey(vk);
+                    continue;
+                }
                 if (_keyTracker.TryAcceptKeyDown(vk, now))
                 {
                     _keyChannel.Writer.TryWrite(new KeyTrigger(vk, "AsyncKeyState"));
@@ -878,6 +895,11 @@ public sealed class QuickFpsHotkeyService : IDisposable
         var settings = Settings;
         if (!IsConfiguredKey(settings, vkCode))
         {
+            return;
+        }
+        if (HasBlockingModifier(vkCode))
+        {
+            DebugLog.Info("QuickFpsHotkeyService", "Key ignored: modifier combination is reserved for game input");
             return;
         }
 
@@ -972,6 +994,19 @@ public sealed class QuickFpsHotkeyService : IDisposable
         return false;
     }
 
+    private static bool HasBlockingModifier(int configuredKey)
+    {
+        // Ctrl/Alt/Shift/Win combinations must never change FPS accidentally.
+        // A modifier bound on its own remains supported.
+        ReadOnlySpan<int> modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5];
+        foreach (int modifier in modifiers)
+        {
+            if (modifier == configuredKey) continue;
+            if ((GetAsyncKeyState(modifier) & 0x8000) != 0) return true;
+        }
+        return false;
+    }
+
     private void ApplyTargetFps(int fps)
     {
         try
@@ -997,19 +1032,22 @@ public sealed class QuickFpsHotkeyService : IDisposable
                 return;
             }
 
-            var iniFile = new IniFile(configPath);
-            iniFile.WriteValue(TargetFpsSection, TargetFpsValueKey,
-                fps.ToString(CultureInfo.InvariantCulture));
-            var persisted = ReadTargetFps(configPath);
-            if (persisted != fps)
+            lock (AtomicFile.SyncRoot)
             {
-                DebugLog.Info("QuickFpsHotkeyService",
-                    $"TargetFps write verification failed: requested={fps}, readback={persisted} ({configPath})");
-                return;
-            }
-            DebugLog.Info("QuickFpsHotkeyService", $"TargetFps written: {current} -> {fps} ({configPath})");
+                var iniFile = new IniFile(configPath);
+                iniFile.WriteValue(TargetFpsSection, TargetFpsValueKey,
+                    fps.ToString(CultureInfo.InvariantCulture));
+                var persisted = ReadTargetFps(configPath);
+                if (persisted != fps)
+                {
+                    DebugLog.Info("QuickFpsHotkeyService",
+                        $"TargetFps write verification failed: requested={fps}, readback={persisted} ({configPath})");
+                    return;
+                }
+                DebugLog.Info("QuickFpsHotkeyService", $"TargetFps written: {current} -> {fps} ({configPath})");
 
-            UpdateActivePresetTargetFps(fps);
+                UpdateActivePresetTargetFps(fps);
+            }
             WeakReferenceMessenger.Default.Send(new QuickFpsTargetFpsChangedMessage(fps));
         }
         catch (Exception ex)
@@ -1064,7 +1102,7 @@ public sealed class QuickFpsHotkeyService : IDisposable
                            ?? TargetFpsValueKey;
             section[valueKey] = fps.ToString(CultureInfo.InvariantCulture);
             var options = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(preset.FilePath, JsonSerializer.Serialize(preset, options));
+            AtomicFile.WriteAllText(preset.FilePath, JsonSerializer.Serialize(preset, options));
             DebugLog.Info("QuickFpsHotkeyService",
                 $"[QuickFps] Active preset '{preset.Name}' TargetFps -> {fps}");
         }

@@ -209,7 +209,8 @@ public partial class PluginSettingsViewModel
         {
             var content = JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true });
             cancellationToken.ThrowIfCancellationRequested();
-            File.WriteAllText(preset.FilePath, content);
+            lock (AtomicFile.SyncRoot)
+                AtomicFile.WriteAllText(preset.FilePath, content);
         }
         catch (OperationCanceledException)
         {

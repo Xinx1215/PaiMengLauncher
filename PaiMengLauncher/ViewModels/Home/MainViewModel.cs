@@ -145,6 +145,10 @@ namespace PaiMengLauncher.ViewModels
                     _ = RefreshGameUpdateAsync();
                 });
             });
+            WeakReferenceMessenger.Default.Register<PaiMengLauncher.Messages.GameServerSchemeChangedMessage>(this, (r, m) =>
+            {
+                _dispatcherQueue?.TryEnqueue(() => _ = RefreshGameUpdateAsync());
+            });
 
             _gameMonitoringCts = new CancellationTokenSource();
             _ = StartGameMonitoringLoopAsync(_gameMonitoringCts.Token);

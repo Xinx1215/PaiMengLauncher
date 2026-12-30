@@ -534,9 +534,9 @@
                         </FontIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="{helpers:Loc Key=SectionSecurityAuth}" Tag="SecurityAuthItem">
+                <NavigationViewItem Content="{helpers:Loc Key=SectionPrivacy}" Tag="PrivacyItem">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEAC8;"
+                        <FontIcon Glyph="&#xE72E;"
                                   FontFamily="{StaticResource FluentIconsFont}"
                                   RenderTransformOrigin="0.5,0.5">
                             <FontIcon.RenderTransform>
@@ -2471,10 +2471,10 @@
                                                                 MinWidth="0"
                                                                 VerticalAlignment="Center" />
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Nickname}" FontSize="14"
+                                                                <TextBlock Text="{Binding DisplayNickname}" FontSize="14"
                                                                            TextTrimming="CharacterEllipsis"
-                                                                           ToolTipService.ToolTip="{Binding Nickname}" />
-                                                                <TextBlock Text="{Binding Uid}" FontSize="12"
+                                                                           ToolTipService.ToolTip="{Binding DisplayNickname}" />
+                                                                <TextBlock Text="{Binding DisplayUid}" FontSize="12"
                                                                            Opacity="0.7" />
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="2" Orientation="Horizontal"
@@ -3306,188 +3306,182 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel x:Name="SecurityAuthItem" Style="{StaticResource SectionBlockStyle}">
-                        <TextBlock Text="{helpers:Loc Key=SectionSecurityAuth}"
+                    <StackPanel x:Name="PrivacyItem" Style="{StaticResource SectionBlockStyle}">
+                        <TextBlock Text="{helpers:Loc Key=SectionPrivacy}"
                                    Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="{helpers:Loc Key=Privacy_Caption}"
+                                   Style="{StaticResource CardIntroStyle}"
+                                   Margin="4,0,4,16" />
+
+                        <TextBlock Text="{helpers:Loc Key=Privacy_GroupProfile}"
+                                   Style="{StaticResource SectionHeaderStyle}"
+                                   Margin="4,0,4,8" />
                         <Border Style="{StaticResource SettingsCardStyle}" Translation="0,0,32">
                             <Border.Shadow>
                                 <ThemeShadow />
                             </Border.Shadow>
                             <StackPanel>
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xEAC8;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=Settings_PluginSignature_Title}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
-                                                   Text="{helpers:Loc Key=Settings_PluginSignature_Caption}" />
-                                    </StackPanel>
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource RowButtonStyle}"
-                                            Content="{helpers:Loc Key=Settings_PluginSignature_Btn}"
-                                            Click="OnVerifyPluginSignaturesClick" />
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideMiyousheName}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideMiyousheName, Mode=TwoWay}" />
                                 </Grid>
-
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xF27E;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=ModTrust_Title}" />
-                                        <TextBlock x:Name="ModTrustStatusText"
-                                                   Style="{StaticResource RowCaptionStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Text="{helpers:Loc Key=ModTrust_Loading}" />
-                                        <TextBlock x:Name="ModTrustRootInfoText"
-                                                   Style="{StaticResource RowCaptionStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Opacity="0.7" />
-                                    </StackPanel>
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource RowButtonStyle}"
-                                            Content="{helpers:Loc Key=ModTrust_RefreshBtn}"
-                                            Click="OnModTrustRefreshClick" />
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideMiyousheUid}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideMiyousheUid, Mode=TwoWay}" />
                                 </Grid>
-
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
-
-                                <Grid x:Name="ModTrustInstallRow" Style="{StaticResource SettingsRowStyle}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xF150;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=ModTrust_InstallTitle}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Text="{helpers:Loc Key=ModTrust_InstallCaption}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                                                VerticalAlignment="Center">
-                                        <Button x:Name="ModTrustInstallUserButton"
-                                                Style="{StaticResource RowButtonStyle}"
-                                                Content="{helpers:Loc Key=ModTrust_InstallUserBtn}"
-                                                Click="OnModTrustInstallUserClick" />
-                                        <Button x:Name="ModTrustUninstallUserButton"
-                                                Style="{StaticResource RowButtonStyle}"
-                                                Content="{helpers:Loc Key=ModTrust_UninstallUserBtn}"
-                                                Click="OnModTrustUninstallUserClick" />
-                                        <Button x:Name="ModTrustInstallMachineButton"
-                                                Style="{StaticResource RowButtonStyle}"
-                                                Content="{helpers:Loc Key=ModTrust_InstallMachineBtn}"
-                                                Click="OnModTrustInstallMachineClick" />
-                                        <Button x:Name="ModTrustUninstallMachineButton"
-                                                Style="{StaticResource RowButtonStyle}"
-                                                Content="{helpers:Loc Key=ModTrust_UninstallMachineBtn}"
-                                                Click="OnModTrustUninstallMachineClick" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <Rectangle Style="{StaticResource RowDividerStyle}" />
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xEAD7;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=ModTrust_LaunchVerificationTitle}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}" TextWrapping="Wrap"
-                                                   Text="{helpers:Loc Key=ModTrust_LaunchVerificationCaption}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="LaunchSignatureVerificationToggle" Grid.Column="2"
-                                                  Style="{StaticResource RowToggleStyle}" IsOn="False"
-                                                  Toggled="OnLaunchSignatureVerificationToggled" />
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideGameUid}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideGameUid, Mode=TwoWay}" />
                                 </Grid>
-
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xF869;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=ModTrust_ModeTitle}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Text="{helpers:Loc Key=ModTrust_ModeCaption}" />
-                                    </StackPanel>
-                                    <ComboBox x:Name="ModTrustModeComboBox"
-                                              Grid.Column="2"
-                                              Style="{StaticResource RowComboBoxStyle}"
-                                              MinWidth="160"
-                                              SelectionChanged="OnModTrustModeSelectionChanged">
-                                        <ComboBoxItem Content="{helpers:Loc Key=ModTrust_ModeOff}" Tag="Off" />
-                                        <ComboBoxItem Content="{helpers:Loc Key=ModTrust_ModeWarn}" Tag="Warn" />
-                                        <ComboBoxItem Content="{helpers:Loc Key=ModTrust_ModeEnforce}" Tag="Enforce" />
-                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideGameName}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideGameName, Mode=TwoWay}" />
                                 </Grid>
-
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xF13F;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=ModTrust_SyncTitle}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Text="{helpers:Loc Key=ModTrust_SyncCaption}" />
-                                    </StackPanel>
-                                    <Button x:Name="ModTrustSyncButton"
-                                            Grid.Column="2"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource RowButtonStyle}"
-                                            Content="{helpers:Loc Key=ModTrust_SyncBtn}"
-                                            Click="OnModTrustSyncClick" />
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideGameLevel}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideGameLevel, Mode=TwoWay}" />
                                 </Grid>
-
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
-
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xE774;" />
-                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
-                                        <TextBlock Style="{StaticResource RowTitleStyle}"
-                                                   Text="{helpers:Loc Key=Settings_SslCheck_Title}" />
-                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
-                                                   Text="{helpers:Loc Key=Settings_SslCheck_Caption}" />
-                                    </StackPanel>
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource RowButtonStyle}"
-                                            Content="{helpers:Loc Key=Settings_SslCheck_Btn}"
-                                            Click="OnVerifySslCertificatesClick" />
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideIpRegion}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideIpRegion, Mode=TwoWay}" />
+                                </Grid>
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideGender}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideGender, Mode=TwoWay}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{helpers:Loc Key=Privacy_GroupPlayTime}"
+                                   Style="{StaticResource SectionHeaderStyle}"
+                                   Margin="4,16,4,8" />
+                        <Border Style="{StaticResource SettingsCardStyle}" Translation="0,0,32">
+                            <Border.Shadow>
+                                <ThemeShadow />
+                            </Border.Shadow>
+                            <StackPanel>
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideTotalPlayTime}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideTotalPlayTime, Mode=TwoWay}" />
+                                </Grid>
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideAveragePlayTime}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideAveragePlayTime, Mode=TwoWay}" />
+                                </Grid>
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideDailyPlayTime}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideDailyPlayTime, Mode=TwoWay}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{helpers:Loc Key=Privacy_GroupCommunity}"
+                                   Style="{StaticResource SectionHeaderStyle}"
+                                   Margin="4,16,4,8" />
+                        <Border Style="{StaticResource SettingsCardStyle}" Translation="0,0,32">
+                            <Border.Shadow>
+                                <ThemeShadow />
+                            </Border.Shadow>
+                            <StackPanel>
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideCommunityLikes}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideCommunityLikes, Mode=TwoWay}" />
+                                </Grid>
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideCommunityPosts}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideCommunityPosts, Mode=TwoWay}" />
+                                </Grid>
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowTitleStyle}"
+                                               Text="{helpers:Loc Key=Privacy_HideCommunityReplies}" />
+                                    <ToggleSwitch Grid.Column="1" Style="{StaticResource RowToggleStyle}"
+                                                  IsOn="{x:Bind ViewModel.Privacy.HideCommunityReplies, Mode=TwoWay}" />
                                 </Grid>
                             </StackPanel>
                         </Border>

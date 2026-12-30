@@ -9,6 +9,8 @@ using Microsoft.UI.Xaml.Navigation;
 using PaiMengLauncher.Helpers;
 using PaiMengLauncher.Models.GameServer;
 using PaiMengLauncher.Services.GameServer;
+using PaiMengLauncher.Messages;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace PaiMengLauncher.Views
 {
@@ -20,6 +22,7 @@ namespace PaiMengLauncher.Views
 
         private CancellationTokenSource? _cts;
         private GameServerScheme? _currentScheme;
+        private bool _isWindowClosed;
 
         private readonly GameServerDownloadMonitor _downloadMonitor = new();
         private readonly RemainingChunksTracker _remainingChunksTracker = new();
@@ -95,6 +98,7 @@ namespace PaiMengLauncher.Views
 
             StartBtn.IsEnabled = false;
             TargetServerCombo.IsEnabled = false;
+            ResultInfoBar.IsOpen = false;
             ProgressPanel.Visibility = Visibility.Visible;
             ProgressBar.IsIndeterminate = true;
             ProgressDetailText.Text = string.Empty;
@@ -116,6 +120,8 @@ namespace PaiMengLauncher.Views
                     token, _downloadMonitor));
 
                 _chartController.Stop();
+                WeakReferenceMessenger.Default.Send(new GameServerSchemeChangedMessage(_gameDir));
+                if (_isWindowClosed) return;
                 ProgressPanel.Visibility = Visibility.Collapsed;
 
                 var successDialog = new ContentDialog
@@ -133,13 +139,22 @@ namespace PaiMengLauncher.Views
             catch (OperationCanceledException)
             {
                 _chartController.SetPaused();
+                if (_isWindowClosed) return;
                 ProgressPanel.Visibility = Visibility.Collapsed;
-                AppendStatus("AdvancedServerSwitch_Cancelled".GetLocalized());
+                ResultInfoBar.Severity = InfoBarSeverity.Informational;
+                ResultInfoBar.Title = "AdvancedServerSwitch_Cancelled".GetLocalized();
+                ResultInfoBar.Message = string.Empty;
+                ResultInfoBar.IsOpen = true;
             }
             catch (Exception ex)
             {
                 _chartController.SetFailed();
+                if (_isWindowClosed) return;
                 ProgressPanel.Visibility = Visibility.Collapsed;
+                ResultInfoBar.Severity = InfoBarSeverity.Error;
+                ResultInfoBar.Title = "AdvancedServerSwitch_FailedTitle".GetLocalized();
+                ResultInfoBar.Message = ex.Message;
+                ResultInfoBar.IsOpen = true;
                 await ShowMessageAsync(
                     string.Format("AdvancedServerSwitch_FailedMsg".GetLocalized(), ex.Message),
                     "AdvancedServerSwitch_FailedTitle".GetLocalized());
@@ -148,9 +163,12 @@ namespace PaiMengLauncher.Views
             {
                 _cts?.Dispose();
                 _cts = null;
-                StartBtn.IsEnabled = true;
-                TargetServerCombo.IsEnabled = true;
-                CancelBtn.IsEnabled = false;
+                if (!_isWindowClosed)
+                {
+                    StartBtn.IsEnabled = true;
+                    TargetServerCombo.IsEnabled = true;
+                    CancelBtn.IsEnabled = false;
+                }
             }
         }
 
@@ -162,6 +180,7 @@ namespace PaiMengLauncher.Views
 
         private void ParentWindow_Closed(object sender, WindowEventArgs args)
         {
+            _isWindowClosed = true;
             _cts?.Cancel();
             _chartController?.Stop();
             if (_parentWindow is not null)
@@ -172,6 +191,7 @@ namespace PaiMengLauncher.Views
 
         private void UpdateProgress(GameServerConversionProgress p)
         {
+            if (_isWindowClosed) return;
             _chartController?.UpdateProgress(p);
             _remainingChunksTracker.Update(p);
             RemainingCountText.Text = string.Format("AdvancedServerSwitch_RemainingChunks".GetLocalized(),
@@ -200,6 +220,7 @@ namespace PaiMengLauncher.Views
 
         private void AppendStatus(string message)
         {
+            if (_isWindowClosed) return;
             DispatcherQueue.TryEnqueue(() => StatusText.Text = message);
         }
 

@@ -244,7 +244,7 @@ internal static class CutsceneManifestAlignmentService
         try
         {
             // Pre-plan names now so an interrupted process can recover from backup-info.json.
-            foreach (var target in removals)
+            foreach (var target in allTargets.Values)
             {
                 foreach (string original in new[] { target.StreamingPath, target.PersistentPath })
                 {
@@ -256,13 +256,14 @@ internal static class CutsceneManifestAlignmentService
                             StagedPath = info.FullName + StagingInfix + backup.Info.CreatedAt + "-" + Guid.NewGuid().ToString("N")[..8]
                         });
                 }
-                // 即使原文件存在，它会先被移入暂存区；此处的 Persistent 零占位由本次事务新建。
-                // 回滚或完整还原时都只移除仍为零字节的这个新占位，已重新下载的真实文件保持不动。
-                backup.Info.CreatedStubs.Add(Path.GetFullPath(target.PersistentPath));
+                // Persistent 占位覆盖全部目标（包括此前只有 Streaming 零占位的条目）。
+                // 仅记录事务前不存在或非零的文件：它们由本次事务新建，回滚时可安全移除。
+                FileInfo persistentBefore = new(target.PersistentPath);
+                if (!persistentBefore.Exists || persistentBefore.Length != 0)
+                    backup.Info.CreatedStubs.Add(Path.GetFullPath(target.PersistentPath));
             }
             WriteBackupInfo(backup);
 
-            int stubbed = 0;
             foreach (var moved in backup.Info.StagedOriginals)
             {
                 token.ThrowIfCancellationRequested();
@@ -271,11 +272,14 @@ internal static class CutsceneManifestAlignmentService
                     throw new InvalidOperationException("Cutscene_RescanRequired".GetLocalized());
                 if ((current.Attributes & FileAttributes.ReadOnly) != 0)
                     current.Attributes &= ~FileAttributes.ReadOnly;
+                // Clearing ReadOnly invalidates FileInfo's cached metadata. Capture the size
+                // before moving the source, otherwise Length would query the now-missing path.
+                long originalLength = current.Length;
                 File.Move(moved.OriginalPath, moved.StagedPath);
-                reclaimed += current.Length;
+                reclaimed += originalLength;
             }
 
-            foreach (var target in removals)
+            foreach (var target in allTargets.Values)
             {
                 token.ThrowIfCancellationRequested();
                 EnsureTargetNoReparse(target.PersistentPath);
@@ -290,7 +294,6 @@ internal static class CutsceneManifestAlignmentService
                     if (created.Length != 0)
                         throw new InvalidOperationException("Cutscene_RescanRequired".GetLocalized());
                 }
-                stubbed++;
             }
             // Zero-byte files from the old NTFS-lock implementation are migrated in place;
             // remove any remaining deny-write ACL so the placeholder behaves like an ordinary file.
@@ -529,6 +532,7 @@ internal static class CutsceneManifestAlignmentService
 
         AlignmentState state = LoadState(workRoot, gameDir);
         var replacements = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var lineReplacements = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in items.DistinctBy(i => i.RemoteName, StringComparer.OrdinalIgnoreCase))
         {
             if (!parsed.Entries.TryGetValue(item.RemoteName, out ManifestEntry? entry) || !entry.IsStub)
@@ -546,6 +550,7 @@ internal static class CutsceneManifestAlignmentService
                 || !originalEntry.Md5.Equals(item.ExpectedMd5, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Cutscene_AlignmentRestoreEntryUnavailable".GetLocalized());
             replacements[entry.RemoteName] = originalEntry.Line;
+            lineReplacements[entry.Line] = originalEntry.Line;
         }
         if (replacements.Count == 0)
             return 0;
@@ -562,20 +567,15 @@ internal static class CutsceneManifestAlignmentService
             bool cr = lineEnd > pos && text[lineEnd - 1] == '\r';
             if (cr) lineEnd--;
             string line = text[pos..lineEnd];
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                ManifestParseResult single = ParseManifest(line + "\n");
-                ManifestEntry only = single.Entries.Values.First();
-                if (replacements.TryGetValue(only.RemoteName, out string? originalLine) && only.IsStub)
-                    sb.Append(originalLine);
-                else
-                    sb.Append(line);
-            }
+            if (!string.IsNullOrWhiteSpace(line) && lineReplacements.TryGetValue(line, out string? originalLine))
+                sb.Append(originalLine);
+            else
+                sb.Append(line);
             if (cr) sb.Append('\r');
             if (newline >= 0) sb.Append('\n');
             pos = newline < 0 ? text.Length : newline + 1;
         }
-        string backupDir = CreateResourceRestoreBackup(workRoot, gameDir, persistentRoot, state);
+        var stateBefore = CloneState(state);
         try
         {
             WriteAtomicText(persistPath, sb.ToString(), token);
@@ -585,12 +585,13 @@ internal static class CutsceneManifestAlignmentService
         }
         catch
         {
-            string backupFile = Path.Combine(backupDir, "PersistentMeta", "res_versions_persist");
-            if (File.Exists(backupFile))
-                File.Copy(backupFile, persistPath, overwrite: true);
-            string stateBefore = Path.Combine(backupDir, "state-before.json");
-            if (File.Exists(stateBefore))
-                File.Copy(stateBefore, Path.Combine(workRoot, "state.json"), overwrite: true);
+            // Keep the previous manifest in memory; no restore journal directory is
+            // needed when both files are replaced atomically. A stale state entry is
+            // harmless and is ignored once the manifest entry is no longer a stub.
+            try { WriteAtomicText(persistPath, text, CancellationToken.None); }
+            catch (Exception ex) { DebugLog.Warn(nameof(CutsceneManifestAlignmentService), "Unable to restore manifest after failed update: " + ex.Message); }
+            try { SaveState(Path.Combine(workRoot, "state.json"), stateBefore); }
+            catch (Exception ex) { DebugLog.Warn(nameof(CutsceneManifestAlignmentService), "Unable to restore alignment state: " + ex.Message); }
             throw;
         }
         return replacements.Count;
@@ -608,7 +609,25 @@ internal static class CutsceneManifestAlignmentService
         string persistPath = Path.Combine(persistentRoot, "res_versions_persist");
         if (!Directory.Exists(workRoot) || !File.Exists(persistPath))
             return;
+        IDisposable lease;
+        try
+        {
+            // A catalog scan must not race an active conversion or edit metadata while
+            // the game has files open. Reconciliation is best-effort and retried later.
+            lease = await GameServerOperation.EnterAsync(gameDir, token).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (!token.IsCancellationRequested)
+        {
+            return;
+        }
+        using (lease)
+            await ReconcileRestoredMediaUnderLeaseAsync(catalog, gameDir, persistentRoot, workRoot, persistPath, token)
+                .ConfigureAwait(false);
+    }
 
+    private static async Task ReconcileRestoredMediaUnderLeaseAsync(CutsceneCatalog catalog, string gameDir,
+        string persistentRoot, string workRoot, string persistPath, CancellationToken token)
+    {
         AlignmentState state = LoadState(workRoot, gameDir);
         if (state.Originals.Count == 0)
             return;
@@ -623,21 +642,48 @@ internal static class CutsceneManifestAlignmentService
         }
 
         var items = new Dictionary<string, CutsceneAlignmentRestoreItem>(StringComparer.OrdinalIgnoreCase);
-        void AddIfInterrupted(string remoteName, string assetMd5, bool installed)
+        var installedPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void AddIfInterrupted(string remoteName, string assetMd5, bool installed, string installedPath)
         {
             if (!installed || !parsed.Entries.TryGetValue(remoteName, out ManifestEntry? entry) || !entry.IsStub
                 || !state.Originals.TryGetValue(remoteName, out OriginalEntry? original)
                 || string.IsNullOrWhiteSpace(original.Line) || original.FileSize <= 0
                 || !original.Md5.Equals(assetMd5, StringComparison.OrdinalIgnoreCase))
                 return;
-            items.TryAdd(remoteName, new CutsceneAlignmentRestoreItem(remoteName, assetMd5));
+            if (items.TryAdd(remoteName, new CutsceneAlignmentRestoreItem(remoteName, assetMd5)))
+                installedPaths[remoteName] = installedPath;
         }
         foreach (CutsceneAsset video in catalog.Videos)
-            AddIfInterrupted($"StandaloneWindows64/{video.Name}", video.Asset.AssetHashMd5, video.IsInstalled);
+        {
+            string path = video.PersistentBytes == video.Asset.AssetSize
+                ? Path.Combine(catalog.PersistentVideoDirectory, video.Name)
+                : Path.Combine(catalog.VideoDirectory, video.Name);
+            AddIfInterrupted($"StandaloneWindows64/{video.Name}", video.Asset.AssetHashMd5, video.IsInstalled, path);
+        }
         foreach (CutsceneAudioAsset audio in catalog.Audios)
-            AddIfInterrupted(audio.RelativePath, audio.Asset.AssetHashMd5, audio.IsInstalled);
-        if (items.Count > 0)
-            await RestoreEntriesAsync(catalog, items.Values.ToArray(), token).ConfigureAwait(false);
+        {
+            string rel = audio.RelativePath.Replace('/', Path.DirectorySeparatorChar);
+            string path = audio.PersistentBytes == audio.Asset.AssetSize
+                ? Path.Combine(catalog.PersistentAudioDirectory, rel)
+                : Path.Combine(catalog.AudioDirectory, rel);
+            AddIfInterrupted(audio.RelativePath, audio.Asset.AssetHashMd5, audio.IsInstalled, path);
+        }
+        var verified = new List<CutsceneAlignmentRestoreItem>();
+        foreach (var item in items.Values)
+        {
+            try
+            {
+                if (string.Equals(await HashUtility.Md5FileAsync(installedPaths[item.RemoteName], token).ConfigureAwait(false),
+                        item.ExpectedMd5, StringComparison.OrdinalIgnoreCase))
+                    verified.Add(item);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DebugLog.Info(nameof(CutsceneManifestAlignmentService), "Deferred reconciliation: media is not readable yet");
+            }
+        }
+        if (verified.Count > 0)
+            await RestoreEntriesAsync(catalog, verified, token).ConfigureAwait(false);
     }
 
     private static BackupHandle CreateBackup(
@@ -674,18 +720,6 @@ internal static class CutsceneManifestAlignmentService
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, recursive: true);
         }
-    }
-
-    private static string CreateResourceRestoreBackup(string workRoot, string gameDir, string persistentRoot, AlignmentState stateBefore)
-    {
-        string createdAt = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-r-" + Guid.NewGuid().ToString("N")[..6];
-        string finalDir = Path.Combine(workRoot, "backup-" + createdAt);
-        Directory.CreateDirectory(Path.Combine(finalDir, "PersistentMeta"));
-        string persist = Path.Combine(persistentRoot, "res_versions_persist");
-        if (File.Exists(persist))
-            File.Copy(persist, Path.Combine(finalDir, "PersistentMeta", "res_versions_persist"));
-        File.WriteAllText(Path.Combine(finalDir, "state-before.json"), JsonSerializer.Serialize(stateBefore, JsonOptions), Utf8NoBom);
-        return finalDir;
     }
 
     private static void WriteBackupInfo(BackupHandle backup) =>

@@ -294,28 +294,16 @@ public sealed class GameServerConverter
             string cacheFile = context.GetTargetFilePath(newAsset.AssetName);
 
             bool merged = await MergeAssetAsync(context, operation).ConfigureAwait(false);
-            if (merged && File.Exists(cacheFile) && new FileInfo(cacheFile).Length == newAsset.AssetSize)
+            bool valid = merged && File.Exists(cacheFile) && new FileInfo(cacheFile).Length == newAsset.AssetSize;
+            string? actualMd5 = null;
+            if (valid)
+                actualMd5 = await HashUtility.Md5FileAsync(cacheFile, context.Token).ConfigureAwait(false);
+            valid = valid && string.Equals(actualMd5, newAsset.AssetHashMd5, StringComparison.OrdinalIgnoreCase);
+            if (!valid)
             {
-                if (operation.Kind == GameServerAssetOperationKind.ModifyOrReplace
-                    && operation.DiffChunks.Count < newAsset.AssetChunks.Count)
-                {
-                    string mergedMd5 = await HashUtility.Md5FileAsync(cacheFile, context.Token).ConfigureAwait(false);
-                    if (!mergedMd5.Equals(newAsset.AssetHashMd5 ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-                    {
-                        context.Log(string.Format("GameServer_AssembleVerifyFailed".GetLocalized(),
-                            newAsset.AssetName));
-                        File.Delete(cacheFile);
-                        continue;
-                    }
-                }
-
-                continue;
-            }
-
-            context.Log(string.Format("GameServer_SkipAssetNoCache".GetLocalized(), newAsset.AssetName));
-            if (File.Exists(cacheFile))
-            {
-                File.Delete(cacheFile);
+                if (File.Exists(cacheFile)) File.Delete(cacheFile);
+                throw new InvalidDataException(string.Format("GameServer_AssembleVerifyFailed".GetLocalized(),
+                    newAsset.AssetName));
             }
         }
     }
@@ -561,127 +549,172 @@ public sealed class GameServerConverter
         int doneFiles = 0;
         context.Progress.Report(GameServerConversionProgress.Reset(stage, totalFiles, 0));
 
-        foreach (var operation in orderedOperations)
+        string configPath = GameServerFileTransaction.ResolvePath(context.GameDir, GameConstants.CONFIG_FILE_NAME);
+        using var transaction = new GameServerFileTransaction(context.GameDir);
+        transaction.Capture(configPath);
+        bool sdkMayHaveChanged = false;
+        try
         {
+            foreach (var operation in orderedOperations)
+            {
+                context.Token.ThrowIfCancellationRequested();
+
+                doneFiles++;
+                string? currentFileName = operation.Kind == GameServerAssetOperationKind.Backup
+                    ? operation.OldAsset?.AssetName
+                    : operation.NewAsset?.AssetName;
+                context.Progress.Report(new GameServerConversionProgress(
+                    string.Format("GameServer_ReplacingFile".GetLocalized(), doneFiles, totalFiles,
+                        currentFileName ?? string.Empty),
+                    totalFiles, doneFiles, 0, 0, null));
+
+                (bool moveToBackup, bool moveToTarget) = operation.Kind switch
+                {
+                    GameServerAssetOperationKind.Backup => (true, false),
+                    GameServerAssetOperationKind.ModifyOrReplace => (true, true),
+                    _ => (false, true),
+                };
+
+                if (moveToBackup && operation.OldAsset is { } oldAsset)
+                {
+                    string localPath = context.GetGameFilePath(oldAsset.AssetName);
+                    if (File.Exists(localPath))
+                    {
+                        string backupPath = context.GetBackupFilePath(oldAsset.AssetName);
+                        string? backupDirectory = Path.GetDirectoryName(backupPath);
+                        ArgumentNullException.ThrowIfNull(backupDirectory);
+                        Directory.CreateDirectory(backupDirectory);
+                        if (File.Exists(backupPath)) MakeWritable(backupPath);
+                        File.Copy(localPath, backupPath, overwrite: true);
+                        transaction.CaptureFromBackup(localPath, backupPath);
+                        transaction.Remove(localPath);
+                    }
+                }
+
+                if (moveToTarget && operation.NewAsset is { } newAsset)
+                {
+                    string cachePath = context.GetTargetFilePath(newAsset.AssetName);
+                    if (!File.Exists(cachePath))
+                        throw new InvalidDataException(string.Format("GameServer_SkipAssetNoCache".GetLocalized(),
+                            newAsset.AssetName));
+                    if (new FileInfo(cachePath).Length != newAsset.AssetSize ||
+                        !string.Equals(await HashUtility.Md5FileAsync(cachePath, context.Token).ConfigureAwait(false),
+                            newAsset.AssetHashMd5, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException(string.Format("GameServer_AssembleVerifyFailed".GetLocalized(),
+                            newAsset.AssetName));
+
+                    string targetPath = context.GetGameFilePath(newAsset.AssetName);
+                    string? targetDirectory = Path.GetDirectoryName(targetPath);
+                    ArgumentNullException.ThrowIfNull(targetDirectory);
+                    Directory.CreateDirectory(targetDirectory);
+                    transaction.Install(cachePath, targetPath);
+                }
+            }
+
+            if (!string.Equals(context.FromDataFolderName, context.ToDataFolderName, StringComparison.OrdinalIgnoreCase))
+            {
+                string fromDataDir = Path.Combine(context.GameDir, context.FromDataFolderName);
+                string toDataDir = Path.Combine(context.GameDir, context.ToDataFolderName);
+                if (Directory.Exists(fromDataDir))
+                    MoveDirectoryTracked(fromDataDir, toDataDir, context.GameDir, transaction, context.Token);
+            }
+
+            string currentExe = Path.Combine(context.GameDir,
+                context.CurrentScheme.IsOversea ? GameConstants.OS_EXE : GameConstants.CN_EXE);
+            string targetExe = Path.Combine(context.GameDir,
+                targetScheme.IsOversea ? GameConstants.OS_EXE : GameConstants.CN_EXE);
+            if (!string.Equals(Path.GetFileName(currentExe), Path.GetFileName(targetExe),
+                    StringComparison.OrdinalIgnoreCase)
+                && File.Exists(currentExe))
+            {
+                transaction.Install(currentExe, targetExe);
+                transaction.MarkChanged(currentExe);
+            }
+
             context.Token.ThrowIfCancellationRequested();
+            sdkMayHaveChanged = true;
+            await _gameChannelSdkService.EnsureSdkAndDeprecatedFilesAsync(
+                context.GameDir, targetScheme, context.Log, context.Token,
+                context.DownloadMonitor is null ? null : context.DownloadMonitor.AddBytes).ConfigureAwait(false);
 
-            doneFiles++;
-            string? currentFileName = operation.Kind == GameServerAssetOperationKind.Backup
-                ? operation.OldAsset?.AssetName
-                : operation.NewAsset?.AssetName;
-            context.Progress.Report(new GameServerConversionProgress(
-                string.Format("GameServer_ReplacingFile".GetLocalized(), doneFiles, totalFiles,
-                    currentFileName ?? string.Empty),
-                totalFiles, doneFiles, 0, 0, null));
-
-            (bool moveToBackup, bool moveToTarget) = operation.Kind switch
-            {
-                GameServerAssetOperationKind.Backup => (true, false),
-                GameServerAssetOperationKind.ModifyOrReplace => (true, true),
-                _ => (false, true),
-            };
-
-            if (moveToBackup && operation.OldAsset is { } oldAsset)
-            {
-                string localPath = context.GetGameFilePath(oldAsset.AssetName);
-                if (File.Exists(localPath))
-                {
-                    string backupPath = context.GetBackupFilePath(oldAsset.AssetName);
-                    string? backupDirectory = Path.GetDirectoryName(backupPath);
-                    ArgumentNullException.ThrowIfNull(backupDirectory);
-                    Directory.CreateDirectory(backupDirectory);
-
-                    File.SetAttributes(localPath, FileAttributes.Normal);
-                    MoveFile(localPath, backupPath);
-                }
-            }
-
-            if (moveToTarget && operation.NewAsset is { } newAsset)
-            {
-                string cachePath = context.GetTargetFilePath(newAsset.AssetName);
-                if (!File.Exists(cachePath))
-                {
-                    context.Log(string.Format("GameServer_SkipAssetNoCache".GetLocalized(), newAsset.AssetName));
-                    continue;
-                }
-
-                string targetPath = context.GetGameFilePath(newAsset.AssetName);
-                string? targetDirectory = Path.GetDirectoryName(targetPath);
-                ArgumentNullException.ThrowIfNull(targetDirectory);
-                Directory.CreateDirectory(targetDirectory);
-
-                if (File.Exists(targetPath))
-                {
-                    File.SetAttributes(targetPath, FileAttributes.Normal);
-                    File.Delete(targetPath);
-                }
-
-                MoveFile(cachePath, targetPath);
-            }
+            _configurationService.ApplyScheme(context.GameDir, targetScheme);
+            transaction.MarkChanged(configPath);
         }
-
-        if (!string.Equals(context.FromDataFolderName, context.ToDataFolderName, StringComparison.OrdinalIgnoreCase))
+        catch (Exception failure)
         {
-            string fromDataDir = Path.Combine(context.GameDir, context.FromDataFolderName);
-            string toDataDir = Path.Combine(context.GameDir, context.ToDataFolderName);
-            if (Directory.Exists(fromDataDir))
+            var rollbackFailures = new List<Exception>();
+            try { transaction.Rollback(); }
+            catch (Exception ex) { rollbackFailures.Add(ex); }
+            if (sdkMayHaveChanged)
             {
-                if (Directory.Exists(toDataDir))
+                try
                 {
-                    MergeDirectoryContents(fromDataDir, toDataDir);
+                    await _gameChannelSdkService.EnsureSdkAndDeprecatedFilesAsync(
+                        context.GameDir, context.CurrentScheme, context.Log, CancellationToken.None,
+                        context.DownloadMonitor is null ? null : context.DownloadMonitor.AddBytes).ConfigureAwait(false);
                 }
-                else
-                {
-                    Directory.Move(fromDataDir, toDataDir);
-                }
+                catch (Exception ex) { rollbackFailures.Add(ex); }
             }
+            if (rollbackFailures.Count > 0)
+                throw new AggregateException(failure.Message, rollbackFailures.Prepend(failure));
+            throw;
         }
-
-        string currentExe = Path.Combine(context.GameDir,
-            context.CurrentScheme.IsOversea ? GameConstants.OS_EXE : GameConstants.CN_EXE);
-        string targetExe = Path.Combine(context.GameDir,
-            targetScheme.IsOversea ? GameConstants.OS_EXE : GameConstants.CN_EXE);
-        if (!string.Equals(Path.GetFileName(currentExe), Path.GetFileName(targetExe),
-                StringComparison.OrdinalIgnoreCase)
-            && File.Exists(currentExe)
-            && !File.Exists(targetExe))
-        {
-            File.Move(currentExe, targetExe);
-        }
-
-        await _gameChannelSdkService.EnsureSdkAndDeprecatedFilesAsync(
-            context.GameDir, targetScheme, context.Log, context.Token,
-            context.DownloadMonitor is null ? null : context.DownloadMonitor.AddBytes).ConfigureAwait(false);
-
-        _configurationService.ApplyScheme(context.GameDir, targetScheme);
     }
 
     private static void MovePreparedFilesToGame(GameServerConversionContext context,
         IEnumerable<GameServerAssetOperation> operations)
     {
-        foreach (var operation in operations.Where(operation => operation.NewAsset is not null))
+        using var transaction = new GameServerFileTransaction(context.GameDir);
+        try
         {
-            AssetProperty asset = operation.NewAsset!;
-            string cachePath = context.GetTargetFilePath(asset.AssetName);
-            if (!File.Exists(cachePath))
+            foreach (var operation in operations.Where(operation => operation.NewAsset is not null))
             {
-                context.Log(string.Format("GameServer_SkipAssetNoCache".GetLocalized(), asset.AssetName));
-                continue;
+                context.Token.ThrowIfCancellationRequested();
+                AssetProperty asset = operation.NewAsset!;
+                string cachePath = context.GetTargetFilePath(asset.AssetName);
+                if (!File.Exists(cachePath) || new FileInfo(cachePath).Length != asset.AssetSize ||
+                    !string.Equals(HashUtility.Md5FileAsync(cachePath, context.Token).GetAwaiter().GetResult(),
+                        asset.AssetHashMd5, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(string.Format("GameServer_SkipAssetNoCache".GetLocalized(), asset.AssetName));
+                string destination = context.GetGameFilePath(asset.AssetName);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                transaction.Install(cachePath, destination);
             }
-
-            string destination = context.GetGameFilePath(asset.AssetName);
-            string? destinationDirectory = Path.GetDirectoryName(destination);
-            ArgumentNullException.ThrowIfNull(destinationDirectory);
-            Directory.CreateDirectory(destinationDirectory);
-
-            if (File.Exists(destination))
-            {
-                File.SetAttributes(destination, FileAttributes.Normal);
-                File.Delete(destination);
-            }
-
-            MoveFile(cachePath, destination);
         }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    private static void MoveDirectoryTracked(string sourceDir, string targetDir, string gameDir,
+        GameServerFileTransaction transaction, CancellationToken token)
+    {
+        foreach (string source in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        {
+            token.ThrowIfCancellationRequested();
+            string relative = Path.GetRelativePath(sourceDir, source);
+            string destination = GameServerFileTransaction.ResolvePath(targetDir, relative);
+            transaction.Capture(source);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            transaction.Install(source, destination);
+            transaction.MarkChanged(source);
+        }
+        foreach (string directory in Directory.EnumerateDirectories(sourceDir, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(path => path.Length))
+        {
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                Directory.Delete(directory, false);
+        }
+        if (Directory.Exists(sourceDir) && !Directory.EnumerateFileSystemEntries(sourceDir).Any())
+            Directory.Delete(sourceDir, false);
+    }
+
+    private static void MakeWritable(string path)
+    {
+        if (File.Exists(path))
+            File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
     }
 
     #endregion
@@ -797,61 +830,6 @@ public sealed class GameServerConverter
         }
     }
 
-    private static void MoveFile(string source, string destination, bool overwrite = true)
-    {
-        if (!string.Equals(Path.GetPathRoot(source), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
-        {
-            if (overwrite && File.Exists(destination))
-            {
-                File.SetAttributes(destination, FileAttributes.Normal);
-                File.Delete(destination);
-            }
-
-            File.Copy(source, destination, false);
-            File.Delete(source);
-            return;
-        }
-
-        File.Move(source, destination, overwrite);
-    }
-
-    private static void MergeDirectoryContents(string sourceDir, string targetDir)
-    {
-        foreach (string file in Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories))
-        {
-            string relativePath = Path.GetRelativePath(sourceDir, file);
-            string destination = Path.Combine(targetDir, relativePath);
-            string? destinationDirectory = Path.GetDirectoryName(destination);
-            if (!string.IsNullOrEmpty(destinationDirectory))
-            {
-                Directory.CreateDirectory(destinationDirectory);
-            }
-
-            if (File.Exists(destination))
-            {
-                try
-                {
-                    File.Delete(file);
-                }
-                catch
-                {
-                }
-
-                continue;
-            }
-
-            File.Move(file, destination);
-        }
-
-        try
-        {
-            Directory.Delete(sourceDir, true);
-        }
-        catch
-        {
-        }
-    }
-
     private void CleanupChunksFolder(GameServerConversionContext context)
     {
         try
@@ -860,6 +838,10 @@ public sealed class GameServerConverter
             {
                 Directory.Delete(context.ChunksFolder, true);
             }
+            string? chunksRoot = Path.GetDirectoryName(context.ChunksFolder);
+            if (!string.IsNullOrEmpty(chunksRoot) && Directory.Exists(chunksRoot) &&
+                !Directory.EnumerateFileSystemEntries(chunksRoot).Any())
+                Directory.Delete(chunksRoot, false);
         }
         catch (Exception ex)
         {

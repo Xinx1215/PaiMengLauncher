@@ -23,6 +23,7 @@ public class GenshinViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly IGenshinService _genshinService;
     private readonly GameRoleService _roles;
+    private readonly PrivacySettingsService _privacy;
 
     public GameRoleScope RoleSelection
     {
@@ -41,6 +42,7 @@ public class GenshinViewModel : INotifyPropertyChanged, IDisposable
         {
             _uid = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(DisplayUid));
         }
     }
 
@@ -53,8 +55,12 @@ public class GenshinViewModel : INotifyPropertyChanged, IDisposable
         {
             _nickname = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(DisplayNickname));
         }
     }
+
+    public string DisplayUid => _privacy.HideGameUid ? _privacy.HiddenValue : Uid;
+    public string DisplayNickname => _privacy.HideGameName ? _privacy.HiddenValue : Nickname;
 
     private TravelersDiarySummary? _travelersDiary;
 
@@ -136,10 +142,12 @@ public class GenshinViewModel : INotifyPropertyChanged, IDisposable
 
     public GenshinViewModel(
         IGenshinService genshinService,
-        GameRoleService roles)
+        GameRoleService roles,
+        PrivacySettingsService privacy)
     {
         _genshinService = genshinService;
         _roles = roles;
+        _privacy = privacy;
         LoadDataCommand = new AsyncRelayCommand(LoadDataAsync);
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         WeakReferenceMessenger.Default.Register<GameRoleChangedMessage>(this, (r, m) =>
@@ -160,6 +168,11 @@ public class GenshinViewModel : INotifyPropertyChanged, IDisposable
         {
             RoleSelection.Reset();
             dispatcher.TryEnqueue(async () => await LoadDataAsync());
+        });
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (r, m) =>
+        {
+            OnPropertyChanged(nameof(DisplayUid));
+            OnPropertyChanged(nameof(DisplayNickname));
         });
     }
 

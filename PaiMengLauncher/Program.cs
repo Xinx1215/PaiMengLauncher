@@ -6,7 +6,6 @@ Licensed under the MIT License.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using PaiMengLauncher.Services;
-using PaiMengLauncher.Services.CodeSigning;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -35,20 +34,6 @@ namespace PaiMengLauncher
             {
                 InitializeSubprocessLanguage(args);
                 Environment.Exit(Services.Yae.YaeAchievementReader.RunElevatedInjection(args[1]));
-                return;
-            }
-
-            if (TrustCertCli.IsTrustCertCommand(args))
-            {
-                InitializeSubprocessLanguage(args);
-                Environment.Exit(TrustCertCli.Run(StripLanguageArgs(args)));
-                return;
-            }
-
-            if (TrustCertCli.IsTrustDiagCommand(args))
-            {
-                InitializeSubprocessLanguage(args);
-                Environment.Exit(TrustCertCli.RunDiagnostics(StripLanguageArgs(args)));
                 return;
             }
 
@@ -183,33 +168,6 @@ namespace PaiMengLauncher
                     ElevatedInjectionResultFile.Write(noModuleMessage);
                     MessageBox(IntPtr.Zero, noModuleMessage, "Program_ErrorTitle".GetLocalized(), 0x10);
                     exitCode = 1;
-                    return;
-                }
-
-                try
-                {
-                    var trustGate = new ModTrustGate(new CodeSigningTrustService());
-                    foreach (var candidateDll in dllPaths)
-                    {
-                        var decision = trustGate.EvaluateForLoading(candidateDll);
-                        if (!decision.Allowed)
-                        {
-                            MessageBox(IntPtr.Zero,
-                                string.Format("ModTrust_BlockedMsg".GetLocalized(), decision.Reason),
-                                "ModTrust_BlockedTitle".GetLocalized(), 0x30);
-                            exitCode = 3;
-                            return;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLog.Info("Program",
-                        $"[Program] Pre-injection trust check failed; injection blocked: {ex.Message}");
-                    var blockedMessage = string.Format("ModTrust_BlockedMsg".GetLocalized(), ex.Message);
-                    ElevatedInjectionResultFile.Write(blockedMessage);
-                    MessageBox(IntPtr.Zero, blockedMessage, "ModTrust_BlockedTitle".GetLocalized(), 0x10);
-                    exitCode = 3;
                     return;
                 }
 

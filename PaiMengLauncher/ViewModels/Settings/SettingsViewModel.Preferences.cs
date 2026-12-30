@@ -389,8 +389,6 @@ public partial class SettingsViewModel
 
     private static Task LoadAboutSectionAsync() => Task.CompletedTask;
 
-    private static Task LoadSecurityAuthSectionAsync() => Task.CompletedTask;
-
     partial void OnIgnoreConstraintRestrictionsChanged(bool value)
     {
         if (_isInitializing) return;

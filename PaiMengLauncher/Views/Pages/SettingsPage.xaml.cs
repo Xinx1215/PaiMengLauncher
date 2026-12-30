@@ -34,7 +34,7 @@ public sealed partial class SettingsPage : Page
         SettingsSectionIds.Checkin,
         SettingsSectionIds.Language, SettingsSectionIds.WindowBehavior, SettingsSectionIds.Startup,
         SettingsSectionIds.StartupSound, SettingsSectionIds.AdvancedOptions, SettingsSectionIds.StoragePaths,
-        SettingsSectionIds.SecurityAuth,
+        SettingsSectionIds.Privacy,
         SettingsSectionIds.Mcp
     };
 
@@ -152,7 +152,6 @@ public sealed partial class SettingsPage : Page
     {
         DebugLog.Info("SettingsPage", "SettingsPage.PageLoaded");
         EntranceStoryboard.Begin();
-        UpdateTemporaryDeveloperAuthUi();
         RefreshQuickFpsSettingsUi();
 
         _isNavigatingFromMenu = true;
@@ -183,10 +182,6 @@ public sealed partial class SettingsPage : Page
                     await UpdatePredownloadDevVisibilityAsync();
                     break;
 
-                case SettingsSectionIds.SecurityAuth:
-                    await RefreshModTrustUiAsync();
-                    UpdateTemporaryDeveloperAuthUi();
-                    break;
             }
         }
         catch (Exception ex)

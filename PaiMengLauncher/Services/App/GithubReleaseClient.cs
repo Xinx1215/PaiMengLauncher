@@ -63,13 +63,15 @@ public sealed class GithubReleaseClient
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                idle.CancelAfter(_idleTimeout);
                 using var request = new HttpRequestMessage(HttpMethod.Get, _latestReleaseUri);
                 request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
                 request.Headers.Accept.ParseAdd("application/vnd.github+json");
                 request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
 
                 using var response = await apiClient
-                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, idle.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     throw new HttpRequestException(
@@ -77,12 +79,18 @@ public sealed class GithubReleaseClient
                         response.StatusCode);
                 }
 
-                var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var json = await response.Content.ReadAsStringAsync(idle.Token).ConfigureAwait(false);
                 return GithubReleaseUpdatePolicy.ParseLatestRelease(json);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                // A stalled proxy must be retryable through the direct transport
+                // instead of aborting the whole update check.
+                lastError = new TimeoutException("GitHub release API transport timed out.");
             }
             catch (Exception ex) when (IsRetryable(ex))
             {

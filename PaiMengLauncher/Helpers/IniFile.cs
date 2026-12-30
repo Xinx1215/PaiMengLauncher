@@ -57,19 +57,24 @@ public class IniFile
 
     public void WriteValue(string section, string key, string value)
     {
-        if (!File.Exists(_path))
+        lock (AtomicFile.SyncRoot)
         {
-            throw new FileNotFoundException($"{_path}");
-        }
+            if (!File.Exists(_path))
+            {
+                throw new FileNotFoundException($"{_path}");
+            }
 
-        var lines = new List<string>(File.ReadAllLines(_path, Encoding.UTF8));
-        UpdateLinesForKeyValue(lines, section, key, value);
-        SaveToFile(lines);
+            var lines = new List<string>(File.ReadAllLines(_path, Encoding.UTF8));
+            UpdateLinesForKeyValue(lines, section, key, value);
+            SaveToFile(lines);
+        }
     }
 
     public void UpdateMultiple(Dictionary<string, Dictionary<string, string>> updates,
         CancellationToken cancellationToken = default)
     {
+        lock (AtomicFile.SyncRoot)
+        {
         cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(_path))
         {
@@ -124,6 +129,7 @@ public class IniFile
         AppendMissingValues();
         cancellationToken.ThrowIfCancellationRequested();
         SaveToFile(output);
+        }
     }
 
     private void UpdateLinesForKeyValue(List<string> lines, string section, string key, string value)
@@ -186,7 +192,8 @@ public class IniFile
     {
         try
         {
-            File.WriteAllLines(_path, lines, Encoding.UTF8);
+            AtomicFile.WriteAllText(_path, string.Join(Environment.NewLine, lines) + Environment.NewLine,
+                new UTF8Encoding(true));
         }
         catch (UnauthorizedAccessException)
         {

@@ -29,6 +29,7 @@ public partial class App
 
 
             GetService<ILocalSettingsService>().StartBackgroundLoad();
+            await GetService<PrivacySettingsService>().LoadAsync();
 
             await GetService<LightweightPluginService>().InitializeAsync();
             await GetService<QuickFpsHotkeyService>().InitializeAsync();

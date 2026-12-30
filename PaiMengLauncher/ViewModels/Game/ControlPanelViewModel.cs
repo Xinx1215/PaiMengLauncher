@@ -6,6 +6,8 @@ Licensed under the MIT License.
 using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Messaging;
+using PaiMengLauncher.Messages;
 using PaiMengLauncher.Models;
 using PaiMengLauncher.Helpers;
 using PaiMengLauncher.Services;
@@ -15,14 +17,30 @@ namespace PaiMengLauncher.ViewModels;
 public partial class ControlPanelViewModel : ObservableObject
 {
     private readonly GamePlayTimeStore _playTimeStore;
+    private readonly PrivacySettingsService _privacySettings;
     private CancellationTokenSource _cancellationTokenSource;
 
     [ObservableProperty] private WeeklyPlayTimeStats _weeklyStats = new();
     [ObservableProperty] private bool _isGameRunning;
 
-    public ControlPanelViewModel(GamePlayTimeStore playTimeStore)
+    public string TotalPlayTimeDisplay => _privacySettings.HideTotalPlayTime
+        ? _privacySettings.HiddenValue
+        : WeeklyStats.TotalHoursFormatted;
+
+    public string AveragePlayTimeDisplay => _privacySettings.HideAveragePlayTime
+        ? _privacySettings.HiddenValue
+        : WeeklyStats.AverageHoursFormatted;
+
+    public List<DailyPlayTimeDisplayItem> DailyPlayTimeRecords =>
+        WeeklyStats.DailyRecords
+            .Select(record => new DailyPlayTimeDisplayItem(record, _privacySettings))
+            .ToList();
+
+    public ControlPanelViewModel(GamePlayTimeStore playTimeStore, PrivacySettingsService privacySettings)
     {
         _playTimeStore = playTimeStore;
+        _privacySettings = privacySettings;
+        WeakReferenceMessenger.Default.Register<PrivacySettingsChangedMessage>(this, (_, _) => NotifyPlayTimeDisplayChanged());
         _playTimeStore.PlayTimeChanged += OnPlayTimeStoreChanged;
         _cancellationTokenSource = new CancellationTokenSource();
 
@@ -53,6 +71,7 @@ public partial class ControlPanelViewModel : ObservableObject
 
     public void Cleanup()
     {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
         _playTimeStore.PlayTimeChanged -= OnPlayTimeStoreChanged;
         try
         {
@@ -62,6 +81,15 @@ public partial class ControlPanelViewModel : ObservableObject
         catch
         {
         }
+    }
+
+    partial void OnWeeklyStatsChanged(WeeklyPlayTimeStats value) => NotifyPlayTimeDisplayChanged();
+
+    private void NotifyPlayTimeDisplayChanged()
+    {
+        OnPropertyChanged(nameof(TotalPlayTimeDisplay));
+        OnPropertyChanged(nameof(AveragePlayTimeDisplay));
+        OnPropertyChanged(nameof(DailyPlayTimeRecords));
     }
 
     public void UpdateAndSavePlayTime(int secondsToAdd)
@@ -115,10 +143,10 @@ public partial class ControlPanelViewModel : ObservableObject
         {
             try
             {
-                var isRunning = Process.GetProcessesByName("YuanShen").Any() ||
-                                Process.GetProcessesByName("GenshinImpact").Any();
+                var isRunning = GameProcessHelper.HasRunningProcess("YuanShen") ||
+                                GameProcessHelper.HasRunningProcess("GenshinImpact");
 
-                if (App.MainWindow?.DispatcherQueue != null)
+                if ((isRunning || IsGameRunning) && App.MainWindow?.DispatcherQueue != null)
                 {
                     App.MainWindow.DispatcherQueue.TryEnqueue(() =>
                     {

@@ -596,6 +596,7 @@ public sealed partial class UpdateNotificationWindow : WindowEx
             var started = Process.Start(new ProcessStartInfo
             {
                 FileName = installerPath,
+                Arguments = UpdateInstallerLaunch.BuildArguments(AppContext.BaseDirectory),
                 UseShellExecute = true,
                 Verb = "runas"
             });
@@ -603,6 +604,10 @@ public sealed partial class UpdateNotificationWindow : WindowEx
                 throw new InvalidOperationException("The verified installer process could not be started.");
 
             Close();
+            if (App.MainWindow is MainWindow mainWindow)
+                mainWindow.ExitForUpdate();
+            else
+                Application.Current.Exit();
         }
         catch (OperationCanceledException) when (_downloadCancellation.IsCancellationRequested)
         {

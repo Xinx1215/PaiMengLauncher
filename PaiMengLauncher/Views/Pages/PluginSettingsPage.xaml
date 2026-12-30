@@ -557,17 +557,6 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Button x:Name="InstallSignatureButton"
-                                Padding="12,6" MinWidth="0"
-                                VerticalAlignment="Center"
-                                ToolTipService.ToolTip="{helpers:Loc Key=PluginSettings_InstallSigTooltip}"
-                                Click="OnInstallSignatureClick">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="{StaticResource FluentIconsFont}" Glyph="&#xF27E;"
-                                          FontSize="16.25" />
-                                <TextBlock Text="{helpers:Loc Key=PluginSettings_InstallSig}" FontSize="12" />
-                            </StackPanel>
-                        </Button>
                         <Button x:Name="LaunchConfigurationButton"
                                 Padding="12,6" MinWidth="0" VerticalAlignment="Center"
                                 Visibility="{x:Bind MainPluginButtonVisibility(ViewModel.SelectedPluginIndex), Mode=OneWay}">

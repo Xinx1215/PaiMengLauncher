@@ -9,12 +9,48 @@ using PaiMengLauncher.Models.GameServer;
 using PaiMengLauncher.Services.GameServer;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using CommunityToolkit.Mvvm.Messaging;
+using PaiMengLauncher.Messages;
 
 namespace PaiMengLauncher.Views;
 
 public sealed partial class MainPage
 {
     private bool _serverSwitchInProgress;
+
+    private async Task<string?> ResolveGameDirectoryForServerSwitchAsync()
+    {
+        string? gameDir = await App.GetService<ILocalSettingsService>().ReadSettingAsync("GameInstallationPath") as string;
+        if (string.IsNullOrWhiteSpace(gameDir)) return null;
+        gameDir = gameDir.Trim('"').Trim();
+        if (File.Exists(gameDir)) gameDir = Path.GetDirectoryName(gameDir);
+        return !string.IsNullOrEmpty(gameDir) && Directory.Exists(gameDir) ? gameDir : null;
+    }
+
+    private async void LaunchServerMenuFlyout_Opening(object? sender, object e)
+    {
+        string? gameDir = await ResolveGameDirectoryForServerSwitchAsync();
+        bool oversea = false;
+        if (gameDir is not null)
+        {
+            try { oversea = App.GetService<GameServerConfigurationService>().TryDetectCurrentScheme(gameDir)?.IsOversea == true; }
+            catch { }
+        }
+        SwitchBilibiliItem.Visibility = oversea ? Visibility.Collapsed : Visibility.Visible;
+        SwitchOfficialItem.Visibility = oversea ? Visibility.Collapsed : Visibility.Visible;
+        SwitchAdvancedItem.Visibility = oversea ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void SwitchAdvanced_Click(object sender, RoutedEventArgs e)
+    {
+        string? gameDir = await ResolveGameDirectoryForServerSwitchAsync();
+        if (gameDir is null)
+        {
+            await ShowDialog("ErrorTitle".GetLocalized(), "Home_ErrNoGamePath".GetLocalized());
+            return;
+        }
+        GameSettingsPage.OpenAdvancedServerSwitchWindow(gameDir);
+    }
 
     #region 常规服/B服切换
 
@@ -138,6 +174,7 @@ public sealed partial class MainPage
         var serverName = toBilibili ? "Home_BilibiliServer".GetLocalized() : "Home_OfficialServer".GetLocalized();
         var action = toBilibili ? "Home_Deployed".GetLocalized() : "Home_Cleaned".GetLocalized();
         _ = ViewModel.RefreshGameUpdateAsync();
+        WeakReferenceMessenger.Default.Send(new GameServerSchemeChangedMessage(gameDir));
         await ShowDialog("Home_SwitchSuccess".GetLocalized(),
             string.Format("Home_SwitchedTo_Format".GetLocalized(), serverName, action));
     }

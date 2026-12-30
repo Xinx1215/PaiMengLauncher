@@ -111,7 +111,9 @@ public sealed class GameServerConversionContext
             CancellationToken = token,
         };
 
-        ChunksFolder = Path.Combine(serverCacheDir, "Chunks");
+        // Each conversion owns its chunk working directory. Two game installations
+        // can convert concurrently without one cleanup deleting the other's blocks.
+        ChunksFolder = Path.Combine(serverCacheDir, "Chunks", "run-" + Guid.NewGuid().ToString("N"));
         string overseaFolder = Path.Combine(serverCacheDir, "Oversea");
         string chineseFolder = Path.Combine(serverCacheDir, "Chinese");
 
@@ -199,7 +201,10 @@ public sealed class GameServerConversionContext
         get;
     } = new();
 
-    public string GetGameFilePath(string assetName) => Path.Combine(GameDir, assetName);
-    public string GetBackupFilePath(string assetName) => Path.Combine(BackupFolder, assetName);
-    public string GetTargetFilePath(string assetName) => Path.Combine(TargetFolder, assetName);
+    public string GetGameFilePath(string assetName) =>
+        GameServerFileTransaction.ResolvePath(GameDir, assetName);
+    public string GetBackupFilePath(string assetName) =>
+        GameServerFileTransaction.ResolvePath(BackupFolder, assetName);
+    public string GetTargetFilePath(string assetName) =>
+        GameServerFileTransaction.ResolvePath(TargetFolder, assetName);
 }

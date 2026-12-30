@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Messages;
 using PaiMengLauncher.Models;
+using PaiMengLauncher.Services;
 using PaiMengLauncher.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -268,10 +269,13 @@ public sealed partial class AccountPage : Page
             string title = isCurrentAccount
                 ? "Account_DeleteCurrent".GetLocalized()
                 : "Account_DeleteAccount".GetLocalized();
+            var privacy = App.GetService<PrivacySettingsService>();
+            string displayNickname = privacy.HideMiyousheName ? privacy.HiddenValue : account.Nickname;
+            string displayUid = privacy.HideMiyousheUid ? privacy.HiddenValue : account.GameUid;
             string content = isCurrentAccount
-                ? string.Format("Account_DeleteCurrentConfirm_Format".GetLocalized(), account.Nickname, account.GameUid)
-                : string.Format("Account_DeleteAccountConfirm_Format".GetLocalized(), account.Nickname,
-                    account.GameUid);
+                ? string.Format("Account_DeleteCurrentConfirm_Format".GetLocalized(), displayNickname, displayUid)
+                : string.Format("Account_DeleteAccountConfirm_Format".GetLocalized(), displayNickname,
+                    displayUid);
 
             var result = await ShowDeleteConfirmationDialogAsync(title, content);
             if (result == ContentDialogResult.Primary)
