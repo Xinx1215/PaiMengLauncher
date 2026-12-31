@@ -12885,4 +12885,13 @@ UID {1} 用の新しいデータアーカイブを作成しますか？</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>コミュニティの投稿数を隠す</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>コミュニティの返信数を隠す</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>非表示</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>リキッドグラス</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>背景をナビゲーション バーまで拡張</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>現在の壁紙を左側のナビゲーション バーの背後にも表示し、ページと一体化します。ナビゲーション バーがぼかされるのは、ページのアクリルぼかしを手動で有効にした場合のみです。既定ではオフです。</value>
+  </data>
 </root>

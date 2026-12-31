@@ -8,6 +8,7 @@ using Windows.Foundation;
 using PaiMengLauncher.Helpers;
 using PaiMengLauncher.Messages;
 using PaiMengLauncher.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -18,6 +19,8 @@ namespace PaiMengLauncher;
 public sealed partial class MainWindow
 {
     #region Notifications
+
+    private readonly Dictionary<FrameworkElement, DispatcherQueueTimer> _notificationTimers = new();
 
     private void ShowNotification(NotificationMessage message)
     {
@@ -171,6 +174,7 @@ public sealed partial class MainWindow
 
     private void DismissInfoBar(FrameworkElement element)
     {
+        StopNotificationTimer(element);
         if (element is InfoBar infoBar && (infoBar.Title == "RedeemCodeExpired".GetLocalized() ||
                                            infoBar.Title == "RedeemCodeToday".GetLocalized() ||
                                            infoBar.Title == "RedeemCodeNew".GetLocalized() ||
@@ -233,6 +237,7 @@ public sealed partial class MainWindow
             {
                 return;
             }
+            StopNotificationTimer(element);
 
             var isLastChild = index == NotificationPanel.Children.Count - 1;
             var spacing = isLastChild ? 0 : NotificationPanel.Spacing;
@@ -456,11 +461,14 @@ public sealed partial class MainWindow
 
     private void SetupAutoDismiss(FrameworkElement element, int duration)
     {
+        StopNotificationTimer(element);
         var timer = dispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(duration);
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            if (_notificationTimers.TryGetValue(element, out var current) && ReferenceEquals(current, timer))
+                _notificationTimers.Remove(element);
 
             if (element.Tag is string state && state == "Closing")
             {
@@ -472,7 +480,14 @@ public sealed partial class MainWindow
 
             DismissInfoBar(element);
         };
+        _notificationTimers[element] = timer;
         timer.Start();
+    }
+
+    private void StopNotificationTimer(FrameworkElement element)
+    {
+        if (_notificationTimers.Remove(element, out var timer))
+            timer.Stop();
     }
 
     private async Task LoadNotificationPositionAsync()

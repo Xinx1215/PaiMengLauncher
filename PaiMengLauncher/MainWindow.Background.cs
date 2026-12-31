@@ -31,6 +31,14 @@ public sealed partial class MainWindow
     private BackgroundImageQuality? _randomBackgroundQuality;
     private int _randomBackgroundReloadVersion;
     private ImageSource? _displayedWallpaperSource;
+    private string? _displayedWallpaperFilePath;
+    private WriteableBitmap? _acrylicBlurSource;
+    private ImageSource? _acrylicBlurOrigin;
+    private int _acrylicBlurRequestVersion;
+    private bool _acrylicBlurPending;
+    private bool _isLiquidGlassTheme;
+    private bool _isNavPaneBackdropEnabled;
+    private bool _isMainPageDisplayed = true;
     private double _backgroundImageOpacity = 1.0;
 
     public event Action<BackgroundRenderResult>? GlobalBackgroundApplied;
@@ -78,6 +86,69 @@ public sealed partial class MainWindow
         }
     }
 
+    private bool WantsAcrylicBackdrop =>
+        !_isVideoBackground && _displayedWallpaperSource != null &&
+        (_isAcrylicOverlayEnabled || _isOnboardingBackdrop);
+
+    private bool CanShowAcrylicBackdrop =>
+        WantsAcrylicBackdrop && _acrylicBlurSource != null &&
+        ReferenceEquals(_acrylicBlurOrigin, _displayedWallpaperSource);
+
+    private void InvalidateAcrylicBackdrop()
+    {
+        ++_acrylicBlurRequestVersion;
+        _acrylicBlurSource = null;
+        _acrylicBlurOrigin = null;
+        _acrylicBlurPending = false;
+    }
+
+    private void EnsureAcrylicBackdropStarted()
+    {
+        if (_isExit || _acrylicBlurPending || CanShowAcrylicBackdrop || !WantsAcrylicBackdrop)
+            return;
+
+        var requestVersion = _acrylicBlurRequestVersion;
+        var origin = _displayedWallpaperSource!;
+        var filePath = _displayedWallpaperFilePath;
+        _acrylicBlurPending = true;
+        _ = BuildAcrylicBackdropAsync(requestVersion, origin, filePath);
+    }
+
+    private async Task BuildAcrylicBackdropAsync(int requestVersion, ImageSource origin, string? filePath)
+    {
+        try
+        {
+            WriteableBitmap? bitmap;
+            if (origin is WriteableBitmap writeable)
+                bitmap = await AcrylicBackdropBlur.CreateAsync(writeable);
+            else if (!string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
+                bitmap = await AcrylicBackdropBlur.CreateFromFileAsync(filePath);
+            else
+                return;
+
+            if (_isExit || requestVersion != _acrylicBlurRequestVersion ||
+                !ReferenceEquals(origin, _displayedWallpaperSource))
+                return;
+
+            _acrylicBlurSource = bitmap;
+            _acrylicBlurOrigin = origin;
+        }
+        catch (Exception ex)
+        {
+            if (requestVersion == _acrylicBlurRequestVersion)
+                DebugLog.Info("MainWindow.Background", $"Acrylic backdrop blur failed: {ex.Message}");
+            return;
+        }
+        finally
+        {
+            if (requestVersion == _acrylicBlurRequestVersion)
+                _acrylicBlurPending = false;
+        }
+
+        if (!_isExit && requestVersion == _acrylicBlurRequestVersion)
+            UpdateBackgroundOverlayTheme();
+    }
+
     private void UpdateBackgroundOverlayTheme()
     {
         try
@@ -98,20 +169,48 @@ public sealed partial class MainWindow
                 : Color.FromArgb(255, 255, 255, 255);
 
             GlobalBackgroundOverlay.Fill = new SolidColorBrush(themeBgColor);
+            // 重制版的页面壁纸由本文件直接绘制；旧全局图层若保持可见会再叠一层主题幕布。
+            if (!_isVideoBackground && GlobalBackgroundHost != null)
+            {
+                GlobalBackgroundImage.Source = null;
+                GlobalBackgroundHost.Visibility = Visibility.Collapsed;
+            }
+
             if (_displayedWallpaperSource != null)
             {
-                // 非主页沿用同一个页面画布：使用主页正在显示的那张壁纸，
-                // 深色外观只叠一层半透明幕布，不再启用旧的全局壁纸渲染器。
-                PageBackgroundOverlay.Background = new ImageBrush
+                if (WantsAcrylicBackdrop)
+                    EnsureAcrylicBackdropStarted();
+
+                if (CanShowAcrylicBackdrop)
                 {
-                    ImageSource = _displayedWallpaperSource,
-                    Stretch = Stretch.UniformToFill,
-                    Opacity = _backgroundImageOpacity
-                };
-                PageWallpaperScrim.Visibility = Visibility.Visible;
-                PageWallpaperScrim.Fill = new SolidColorBrush(currentTheme == ElementTheme.Dark
-                    ? Color.FromArgb(88, 8, 12, 24)
-                    : Color.FromArgb(20, 255, 255, 255));
+                    // 使用实际高斯模糊后的低分辨率壁纸，不依赖系统的 Acrylic 透明
+                    // 效果开关；着色幕布负责保留可读性，ImageBrush.Opacity 负责
+                    // 实时响应“背景图片透明度”。
+                    PageBackgroundOverlay.Background = new ImageBrush
+                    {
+                        ImageSource = _acrylicBlurSource,
+                        Stretch = Stretch.UniformToFill,
+                        Opacity = _backgroundImageOpacity
+                    };
+                    PageWallpaperScrim.Visibility = Visibility.Visible;
+                    PageWallpaperScrim.Fill = new SolidColorBrush(Color.FromArgb(153, 32, 32, 32));
+                    if (currentTheme != ElementTheme.Dark)
+                        PageWallpaperScrim.Fill = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+                }
+                else
+                {
+                    // 关闭模糊、或模糊图尚在生成时，保持原来的清晰壁纸 + 幕布效果。
+                    PageBackgroundOverlay.Background = new ImageBrush
+                    {
+                        ImageSource = _displayedWallpaperSource,
+                        Stretch = Stretch.UniformToFill,
+                        Opacity = _backgroundImageOpacity
+                    };
+                    PageWallpaperScrim.Visibility = Visibility.Visible;
+                    PageWallpaperScrim.Fill = new SolidColorBrush(currentTheme == ElementTheme.Dark
+                        ? Color.FromArgb(88, 8, 12, 24)
+                        : Color.FromArgb(20, 255, 255, 255));
+                }
             }
             else
             {
@@ -120,6 +219,7 @@ public sealed partial class MainWindow
             }
 
             ApplyFrameBackgroundOpacity(_frameBackgroundOpacity);
+            UpdateNavigationPaneBackdrop();
         }
         catch (ObjectDisposedException)
         {
@@ -159,11 +259,13 @@ public sealed partial class MainWindow
         }
     }
 
-    private void ApplyDisplayedWallpaper(ImageSource imageSource)
+    private void ApplyDisplayedWallpaper(ImageSource imageSource, string? sourceFilePath = null)
     {
         if (_isExit) return;
 
+        InvalidateAcrylicBackdrop();
         _displayedWallpaperSource = imageSource;
+        _displayedWallpaperFilePath = sourceFilePath;
         var result = new BackgroundRenderResult
         {
             ImageSource = imageSource,

@@ -65,6 +65,8 @@ public sealed partial class MainWindow
                 if (item is FrameworkElement uiItem) SetupSpringAnimation(uiItem);
             }
 
+            await LoadLiquidGlassThemeSettingAsync();
+            await LoadNavPaneBackdropSettingAsync();
             await LoadFrameBackgroundOpacityAsync();
             await LoadOverlayOpacityAsync();
             await LoadAcrylicOverlaySettingAsync();
@@ -258,6 +260,7 @@ public sealed partial class MainWindow
         {
             ApplyNotificationPosition(_notificationPosition);
         }
+        UpdateNavigationPaneBackdrop();
     }
 
     private void NavigationView_PaneClosed(NavigationView sender, object args)
@@ -270,6 +273,7 @@ public sealed partial class MainWindow
         {
             ApplyNotificationPosition(_notificationPosition);
         }
+        UpdateNavigationPaneBackdrop();
     }
 
     private CancellationTokenSource? _navigationCts;
@@ -310,15 +314,18 @@ public sealed partial class MainWindow
         };
 
         var isMainPage = pageType == typeof(Views.MainPage);
-        if (!isMainPage && pageType != null && _isWallpaperOnOtherPagesEnabled &&
-            _useDirectWallpaperPageTransition && _displayedWallpaperSource != null)
+        _isMainPageDisplayed = isMainPage;
+        if (pageType != null && ShouldShowPageOverlay(isMainPage) &&
+            _useDirectWallpaperPageTransition &&
+            _displayedWallpaperSource != null)
         {
             // 页面退出动画会先让当前页变透明。先把同一张壁纸完整铺到最底层，
             // 不要让尚未启动的滑入动画把真正的背景留在窗口底色之外。
             _pageOverlayStoryboard?.Stop();
             OverlayTranslate.Y = 0;
-            PageBackgroundOverlay.Opacity = _isPageOverlaySemiTransparent ? _pageOverlayTargetOpacity : 1.0;
+            PageBackgroundOverlay.Opacity = GetEffectivePageOverlayOpacity();
             _isOverlayShown = true;
+            UpdateNavigationPaneBackdrop();
         }
 
         if (pageType != null && ContentFrame.CurrentSourcePageType != pageType)
@@ -638,13 +645,26 @@ public sealed partial class MainWindow
         UpdatePageOverlayState(ContentFrame.Content?.GetType() == typeof(Views.MainPage));
     }
 
+    private bool ShouldShowPageOverlay(bool isMainPage)
+    {
+        // Liquid Glass no longer carries an implicit acrylic mask: only the
+        // user's explicit page-wallpaper / acrylic switches show this overlay.
+        return !isMainPage && (_isWallpaperOnOtherPagesEnabled || _isAcrylicOverlayEnabled);
+    }
+
+    private double GetEffectivePageOverlayOpacity()
+    {
+        return _isPageOverlaySemiTransparent ? _pageOverlayTargetOpacity : 1.0;
+    }
+
     private void UpdatePageOverlayState(bool isMainPage)
     {
         try
         {
+            _isMainPageDisplayed = isMainPage;
             var screenHeight = Bounds.Height > 0 ? Bounds.Height : 1000;
-            var targetOpacity = _isPageOverlaySemiTransparent ? _pageOverlayTargetOpacity : 1.0;
-            var shouldShowOverlay = !isMainPage && _isWallpaperOnOtherPagesEnabled;
+            var targetOpacity = GetEffectivePageOverlayOpacity();
+            var shouldShowOverlay = ShouldShowPageOverlay(isMainPage);
 
             if (!shouldShowOverlay && _isOverlayShown)
             {
@@ -668,6 +688,7 @@ public sealed partial class MainWindow
                     if (!_isOverlayShown)
                     {
                         PageBackgroundOverlay.Opacity = 0.0;
+                        UpdateNavigationPaneBackdrop();
                     }
                 };
 
@@ -727,6 +748,8 @@ public sealed partial class MainWindow
                 OverlayTranslate.Y = 0;
                 PageBackgroundOverlay.Opacity = targetOpacity;
             }
+
+            UpdateNavigationPaneBackdrop();
         }
         catch (Exception ex)
         {
@@ -740,6 +763,7 @@ public sealed partial class MainWindow
         {
             OverlayTranslate.Y = Bounds.Height + 100;
         }
+        UpdateNavigationPaneBackdrop();
     }
 
     private async Task LoadHamburgerButtonSettingAsync()

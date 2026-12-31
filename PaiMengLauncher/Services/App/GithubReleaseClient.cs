@@ -28,8 +28,9 @@ public sealed class GithubReleaseClient
     private const long ParallelThresholdBytes = 1024 * 1024;
     private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan ParallelIdleTimeout = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan ParallelAttemptTimeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan ParallelIdleTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ParallelConnectTimeout = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan ParallelAttemptTimeout = TimeSpan.FromSeconds(45);
     // Mirrors only transport the already validated official release URL. Every
     // segment is checked for the exact requested range and the complete file is
     // verified against the SHA-256 digest published by GitHub before use.
@@ -360,14 +361,15 @@ public sealed class GithubReleaseClient
         long totalSize = update.InstallerSize;
         int chunkCount = (int)((totalSize + ParallelChunkSize - 1) / ParallelChunkSize);
         int workerCount = Math.Min(ParallelConnections, chunkCount);
-        HttpClient transport = _downloadClients[^1];
+        List<DownloadSource> sources = BuildDownloadSources(update);
         long completedBytes = 0;
         int lastPercent = 0;
         object progressGate = new();
 
         void ReportCompleted(long bytes)
         {
-            int percent = totalSize == 0 ? 100 : (int)Math.Min(100, bytes * 100 / totalSize);
+            // Keep one percent back until the complete file has passed SHA-256.
+            int percent = totalSize == 0 ? 99 : (int)Math.Min(99, bytes * 100 / totalSize);
             lock (progressGate)
             {
                 if (percent <= lastPercent)
@@ -383,124 +385,115 @@ public sealed class GithubReleaseClient
         SafeFileHandle handle = output.SafeFileHandle;
         int nextChunk = -1;
         progress?.Report(0d);
+        using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        object failureGate = new();
+        Exception? firstFailure = null;
 
         async Task RunWorkerAsync()
         {
-            while (true)
+            try
             {
-                int chunkIndex = Interlocked.Increment(ref nextChunk);
-                if (chunkIndex >= chunkCount)
-                    return;
-
-                long start = (long)chunkIndex * ParallelChunkSize;
-                int length = (int)Math.Min(ParallelChunkSize, totalSize - start);
-                Exception? lastError = null;
-                int mirrorIndex = 0;
-                int primaryRetriesRemaining = 1;
-                int attemptsRemaining = _downloadMirrors.Length + 1;
-                while (attemptsRemaining-- > 0)
+                while (true)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    string origin = _downloadMirrors[mirrorIndex];
-                    Uri uri = new(origin + update.DownloadUrl, UriKind.Absolute);
-                    long chunkBytes = 0;
-                    var attemptWatch = Stopwatch.StartNew();
-                    try
+                    int chunkIndex = Interlocked.Increment(ref nextChunk);
+                    if (chunkIndex >= chunkCount)
+                        return;
+
+                    long start = (long)chunkIndex * ParallelChunkSize;
+                    int length = (int)Math.Min(ParallelChunkSize, totalSize - start);
+                    Exception? lastError = null;
+                    bool succeeded = false;
+                    foreach (DownloadSource source in OrderSources(sources))
                     {
-                        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                        request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
-                        request.Headers.Range = new RangeHeaderValue(start, start + length - 1);
-                        using var attemptTimeout =
-                            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                        attemptTimeout.CancelAfter(ParallelAttemptTimeout);
-                        using var idle = CancellationTokenSource.CreateLinkedTokenSource(attemptTimeout.Token);
-                        idle.CancelAfter(_idleTimeout < ParallelIdleTimeout ? _idleTimeout : ParallelIdleTimeout);
-                        using HttpResponseMessage response = await transport.SendAsync(request,
-                            HttpCompletionOption.ResponseHeadersRead, idle.Token).ConfigureAwait(false);
-
-                        if (response.StatusCode != HttpStatusCode.PartialContent)
+                        downloadCts.Token.ThrowIfCancellationRequested();
+                        foreach (HttpClient transport in source.Transports)
                         {
-                            throw new HttpRequestException(
-                                $"Download mirror returned HTTP {(int)response.StatusCode} instead of a byte range.",
-                                null, response.StatusCode);
-                        }
-
-                        ContentRangeHeaderValue? contentRange = response.Content.Headers.ContentRange;
-                        if (contentRange?.From != start || contentRange.To != start + length - 1 ||
-                            contentRange.Length != totalSize ||
-                            response.Content.Headers.ContentLength is long advertised && advertised != length)
-                        {
-                            throw new InvalidDataException("Download mirror returned a different byte range.");
-                        }
-
-                        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-                        try
-                        {
-                            await using Stream input = await response.Content.ReadAsStreamAsync(idle.Token)
-                                .ConfigureAwait(false);
-                            while (chunkBytes < length)
+                            long chunkBytes = 0;
+                            var attemptWatch = Stopwatch.StartNew();
+                            try
                             {
-                                idle.CancelAfter(_idleTimeout < ParallelIdleTimeout ? _idleTimeout : ParallelIdleTimeout);
-                                int read = await input.ReadAsync(buffer.AsMemory(0,
-                                    (int)Math.Min(buffer.Length, length - chunkBytes)), idle.Token)
-                                    .ConfigureAwait(false);
-                                if (read == 0)
+                                await DownloadRangeAsync(transport, source.Uri, start, length, totalSize, handle,
+                                    read =>
+                                    {
+                                        chunkBytes += read;
+                                        long completed = Interlocked.Add(ref completedBytes, read);
+                                        ReportCompleted(completed);
+                                    }, downloadCts.Token).ConfigureAwait(false);
+                                source.Health.RecordSuccess(attemptWatch.ElapsedMilliseconds, length);
+                                _diagnostic?.Invoke(
+                                    $"chunk {chunkIndex + 1}/{chunkCount} {source.Id} ok {length}B in {attemptWatch.ElapsedMilliseconds}ms");
+                                lastError = null;
+                                succeeded = true;
+                                break;
+                            }
+                            catch (OperationCanceledException) when (downloadCts.Token.IsCancellationRequested)
+                            {
+                                if (chunkBytes > 0)
+                                    Interlocked.Add(ref completedBytes, -chunkBytes);
+                                throw;
+                            }
+                            catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException
+                                or IOException or TimeoutException or InvalidDataException)
+                            {
+                                if (chunkBytes > 0)
+                                    Interlocked.Add(ref completedBytes, -chunkBytes);
+                                source.Health.RecordFailure(
+                                    ex is SourceThrottledException throttled ? throttled.RetryAfter : null);
+                                _diagnostic?.Invoke(
+                                    $"chunk {chunkIndex + 1}/{chunkCount} {source.Id} fail after {attemptWatch.ElapsedMilliseconds}ms at {chunkBytes}B: {ex.GetType().Name} {ex.Message}");
+                                lastError = ex is OperationCanceledException
+                                    ? new TimeoutException("A download source stalled.")
+                                    : ex;
+                                // An HTTP error or a protocol violation is a property of this
+                                // origin. A transport error may be specific to the proxy or to
+                                // the direct connection, so try the other transport first.
+                                if (ex is HttpRequestException { StatusCode: not null } or InvalidDataException)
                                     break;
-                                await RandomAccess.WriteAsync(handle, buffer.AsMemory(0, read),
-                                    start + chunkBytes, idle.Token).ConfigureAwait(false);
-                                chunkBytes += read;
-                                long completed = Interlocked.Add(ref completedBytes, read);
-                                ReportCompleted(completed);
                             }
                         }
-                        finally
-                        {
-                            ArrayPool<byte>.Shared.Return(buffer);
-                        }
 
-                        if (chunkBytes != length)
-                            throw new IOException("The update mirror closed a byte range before it completed.");
-                        _diagnostic?.Invoke(
-                            $"chunk {chunkIndex + 1}/{chunkCount} {origin} ok {chunkBytes}B in {attemptWatch.ElapsedMilliseconds}ms");
-                        lastError = null;
-                        break;
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        _diagnostic?.Invoke(
-                            $"chunk {chunkIndex + 1}/{chunkCount} {origin} fail after {attemptWatch.ElapsedMilliseconds}ms at {chunkBytes}B: {ex.GetType().Name} {ex.Message}");
-                        if (chunkBytes > 0)
-                            Interlocked.Add(ref completedBytes, -chunkBytes);
-                        if (ex is not (OperationCanceledException or HttpRequestException or IOException
-                            or TimeoutException or InvalidDataException))
-                            throw;
-                        lastError = ex is OperationCanceledException
-                            ? new TimeoutException("A download mirror stalled.")
-                            : ex;
-                        if (mirrorIndex == 0 && primaryRetriesRemaining > 0 &&
-                            ex is OperationCanceledException or TimeoutException or IOException)
-                        {
-                            primaryRetriesRemaining--;
-                            continue;
-                        }
-                        mirrorIndex++;
-                        if (mirrorIndex >= _downloadMirrors.Length)
+                        if (succeeded)
                             break;
                     }
-                }
 
-                if (lastError != null)
-                    throw new IOException($"Update segment {chunkIndex + 1}/{chunkCount} failed on every mirror.",
-                        lastError);
+                    if (!succeeded)
+                        throw new IOException(
+                            $"Update segment {chunkIndex + 1}/{chunkCount} failed on every available source.",
+                            lastError);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException
+                or IOException or TimeoutException or InvalidDataException)
+            {
+                lock (failureGate)
+                    firstFailure ??= ex;
+                // A failed worker must not leave the other seven connections waiting
+                // on slow mirrors. Abort them now and let the official resumable
+                // downloader (or the next update attempt) take over immediately.
+                downloadCts.Cancel();
+                throw;
             }
         }
 
-        await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => Task.Run(RunWorkerAsync)))
-            .ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, workerCount).Select(_ => Task.Run(RunWorkerAsync)))
+                .ConfigureAwait(false);
+        }
+        catch when (!cancellationToken.IsCancellationRequested)
+        {
+            Exception failure;
+            lock (failureGate)
+                failure = firstFailure ?? new IOException("Parallel update download failed.");
+            if (failure is IOException ioFailure)
+                throw ioFailure;
+            throw new IOException("Parallel update download failed.", failure);
+        }
+
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
         output.SetLength(totalSize);
         await output.DisposeAsync().ConfigureAwait(false);
@@ -514,6 +507,265 @@ public sealed class GithubReleaseClient
         File.Move(temporary, destination, overwrite: true);
         progress?.Report(1d);
         return destination;
+    }
+
+    private List<DownloadSource> BuildDownloadSources(GithubReleaseUpdate update)
+    {
+        HttpClient[] mirrorTransports = _downloadClients.Length == 1
+            ? [_downloadClients[0]]
+            : [_downloadClients[^1], _downloadClients[0]];
+        HttpClient[] officialTransports = _downloadClients.Length == 1
+            ? [_downloadClients[0]]
+            : [_downloadClients[0], _downloadClients[^1]];
+
+        var sources = new List<DownloadSource>();
+        int order = 0;
+        bool officialAdded = false;
+        for (int i = 0; i < _downloadMirrors.Length; i++)
+        {
+            string origin = _downloadMirrors[i];
+            sources.Add(new DownloadSource(origin, new Uri(origin + update.DownloadUrl, UriKind.Absolute),
+                mirrorTransports, order++, isOfficial: false));
+        }
+
+        // GitHub's signed release asset is an authoritative last-resort range
+        // source. Real measurements on proxied connections showed that it can
+        // answer a 1 MiB range in 20+ seconds, so it must never sit between
+        // healthy public mirror origins during the normal fast path.
+        sources.Add(new DownloadSource("official", new Uri(update.DownloadUrl, UriKind.Absolute),
+            officialTransports, order, isOfficial: true));
+
+        return sources;
+    }
+
+    private static List<DownloadSource> OrderSources(List<DownloadSource> sources)
+    {
+        long now = Environment.TickCount64;
+        return sources
+            .OrderBy(source => source.IsOfficial ? 1 : 0)
+            .ThenBy(source => source.Health.IsCoolingDown(now) ? 1 : 0)
+            .ThenBy(source => source.Health.IsCoolingDown(now) ? source.Health.CooldownRemainingMs(now) : 0)
+            // Once an origin has delivered a verified range, stay with it while
+            // it is healthy. Probing every other mirror after each success made
+            // the eight workers collectively wait on slower unexplored origins.
+            .ThenBy(source => source.Health.HasSamples ? 0 : 1)
+            .ThenBy(source => source.Health.Score)
+            .ThenBy(source => source.Order)
+            .ToList();
+    }
+
+    private async Task DownloadRangeAsync(HttpClient transport, Uri uri, long start, int length, long totalSize,
+        SafeFileHandle handle, Action<int> onBytes, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
+        request.Headers.Range = new RangeHeaderValue(start, start + length - 1);
+        using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        attemptCts.CancelAfter(ParallelAttemptTimeout);
+
+        HttpResponseMessage response;
+        using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(attemptCts.Token))
+        {
+            connectCts.CancelAfter(ParallelConnectTimeout);
+            try
+            {
+                response = await transport.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                    connectCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("A download source did not respond in time.");
+            }
+        }
+
+        using (response)
+        {
+            if (response.StatusCode != HttpStatusCode.PartialContent)
+            {
+                if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+                {
+                    throw new SourceThrottledException(
+                        $"Download source returned HTTP {(int)response.StatusCode}.", GetRetryAfter(response));
+                }
+
+                throw new HttpRequestException(
+                    $"Download source returned HTTP {(int)response.StatusCode} instead of a byte range.",
+                    null, response.StatusCode);
+            }
+
+            ContentRangeHeaderValue? contentRange = response.Content.Headers.ContentRange;
+            if (contentRange?.From != start || contentRange.To != start + length - 1 ||
+                contentRange.Length != totalSize ||
+                response.Content.Headers.ContentLength is long advertised && advertised != length)
+            {
+                throw new InvalidDataException("Download source returned a different byte range.");
+            }
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+            long chunkBytes = 0;
+            try
+            {
+                using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(attemptCts.Token);
+                idleCts.CancelAfter(ParallelIdleTimeout);
+                Stream input;
+                try
+                {
+                    input = await response.Content.ReadAsStreamAsync(idleCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException("A download source stalled before sending data.");
+                }
+
+                await using (input)
+                {
+                    while (chunkBytes < length)
+                    {
+                        idleCts.CancelAfter(ParallelIdleTimeout);
+                        int read;
+                        try
+                        {
+                            read = await input.ReadAsync(buffer.AsMemory(0,
+                                (int)Math.Min(buffer.Length, length - chunkBytes)), idleCts.Token)
+                                .ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            throw new TimeoutException("A download source stalled while reading a byte range.");
+                        }
+
+                        if (read == 0)
+                            break;
+                        try
+                        {
+                            await RandomAccess.WriteAsync(handle, buffer.AsMemory(0, read), start + chunkBytes,
+                                attemptCts.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            throw new TimeoutException("Writing the update segment timed out.");
+                        }
+
+                        chunkBytes += read;
+                        onBytes(read);
+                    }
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            if (chunkBytes != length)
+                throw new IOException("The update source closed a byte range before it completed.");
+        }
+    }
+
+    private static TimeSpan? GetRetryAfter(HttpResponseMessage response)
+    {
+        RetryConditionHeaderValue? retryAfter = response.Headers.RetryAfter;
+        if (retryAfter?.Delta is { } delta && delta > TimeSpan.Zero)
+            return delta;
+        if (retryAfter?.Date is { } date)
+        {
+            TimeSpan until = date - DateTimeOffset.UtcNow;
+            if (until > TimeSpan.Zero)
+                return until;
+        }
+
+        return null;
+    }
+
+    private sealed class DownloadSource
+    {
+        public DownloadSource(string id, Uri uri, HttpClient[] transports, int order, bool isOfficial)
+        {
+            Id = id;
+            Uri = uri;
+            Transports = transports;
+            Order = order;
+            IsOfficial = isOfficial;
+        }
+
+        public string Id { get; }
+        public Uri Uri { get; }
+        public HttpClient[] Transports { get; }
+        public int Order { get; }
+        public bool IsOfficial { get; }
+        public SourceHealth Health { get; } = new();
+    }
+
+    private sealed class SourceHealth
+    {
+        private readonly object _gate = new();
+        private int _failures;
+        private long _cooldownUntil;
+        private double _millisecondsPerByte;
+
+        public bool IsCoolingDown(long now)
+        {
+            lock (_gate)
+                return _cooldownUntil > now;
+        }
+
+        public long CooldownRemainingMs(long now)
+        {
+            lock (_gate)
+                return Math.Max(0, _cooldownUntil - now);
+        }
+
+        public double Score
+        {
+            get
+            {
+                lock (_gate)
+                    return _millisecondsPerByte;
+            }
+        }
+
+        public bool HasSamples
+        {
+            get
+            {
+                lock (_gate)
+                    return _millisecondsPerByte > 0;
+            }
+        }
+
+        public void RecordSuccess(long elapsedMilliseconds, int bytes)
+        {
+            lock (_gate)
+            {
+                _failures = 0;
+                _cooldownUntil = 0;
+                double sample = elapsedMilliseconds / (double)Math.Max(1, bytes);
+                _millisecondsPerByte = _millisecondsPerByte <= 0
+                    ? sample
+                    : _millisecondsPerByte * 0.7 + sample * 0.3;
+            }
+        }
+
+        public void RecordFailure(TimeSpan? retryAfter)
+        {
+            lock (_gate)
+            {
+                _failures++;
+                double seconds = Math.Min(120, 5 * Math.Pow(2, Math.Min(_failures - 1, 5)));
+                if (retryAfter is { } requested)
+                    seconds = Math.Max(seconds, Math.Min(600, requested.TotalSeconds));
+                _cooldownUntil = Environment.TickCount64 + (long)(seconds * 1000);
+            }
+        }
+    }
+
+    private sealed class SourceThrottledException : IOException
+    {
+        public SourceThrottledException(string message, TimeSpan? retryAfter) : base(message)
+        {
+            RetryAfter = retryAfter;
+        }
+
+        public TimeSpan? RetryAfter { get; }
     }
 
     private static HttpClient[] BuildTransports(HttpClient primary, HttpClient? fallback) =>

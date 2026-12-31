@@ -387,6 +387,12 @@ public partial class SettingsViewModel : ObservableRecipient
         CheckPreviewUpdateCommand = new RelayCommand(CheckPreviewUpdate);
         CheckRollbackCommand = new RelayCommand(CheckRollback);
         ElementTheme = _themeSelectorService.Theme;
+        SelectedThemePreset = _themeSelectorService.Preset;
+        SwitchThemePresetCommand = new RelayCommand<object>(parameter =>
+        {
+            if (TryParseThemePresetParameter(parameter, out var preset))
+                _ = SwitchThemePresetAsync(preset);
+        });
         _versionDescription = GetVersionDescription();
         ClearWebView2CacheCommand = new AsyncRelayCommand(ClearWebView2CacheAsync);
         UpdateWebView2CacheSizeAsync();
@@ -423,6 +429,12 @@ public partial class SettingsViewModel : ObservableRecipient
             if (ElementTheme != param)
             {
                 ElementTheme = param;
+                SelectedThemePreset = param switch
+                {
+                    ElementTheme.Dark => AppThemePreset.Dark,
+                    ElementTheme.Default => AppThemePreset.System,
+                    _ => AppThemePreset.Light
+                };
                 await _themeSelectorService.SetThemeAsync(param);
             }
         });

@@ -19,6 +19,7 @@ namespace PaiMengLauncher.Views;
 public sealed partial class MainPage : Page
 {
     private bool _isInitialized;
+    private bool _isInitializing;
     private bool _isViewModelAttached;
 
     public MainViewModel ViewModel
@@ -97,13 +98,28 @@ public sealed partial class MainPage : Page
 
         InitializeNewsSkeleton();
 
-        if (!_isInitialized)
+        if (!_isInitialized && !_isInitializing)
         {
-            var localSettings = App.GetService<ILocalSettingsService>();
-            var accepted = await localSettings.ReadSettingAsync("UserAgreementAccepted");
-            if (accepted == null || !Convert.ToBoolean(accepted)) return;
-            await ViewModel.InitializeAsync();
-            _isInitialized = true;
+            _isInitializing = true;
+            try
+            {
+                var localSettings = App.GetService<ILocalSettingsService>();
+                var accepted = await localSettings.ReadSettingAsync("UserAgreementAccepted");
+                if (accepted == null || !Convert.ToBoolean(accepted)) return;
+                await ViewModel.InitializeAsync();
+                _isInitialized = true;
+            }
+            catch (Exception ex)
+            {
+                // Page_Loaded is async void. Keep transient settings/network
+                // failures retryable on the next visit instead of letting them
+                // escape to the global unhandled-exception handler.
+                DebugLog.Info("MainPage", $"Home initialization deferred: {ex.Message}");
+            }
+            finally
+            {
+                _isInitializing = false;
+            }
         }
     }
 

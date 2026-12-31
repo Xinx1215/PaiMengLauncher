@@ -111,6 +111,11 @@ public sealed partial class MainWindow
 
     private async void ExitApplication()
     {
+        await ExitApplicationAsync();
+    }
+
+    internal async Task ExitApplicationAsync()
+    {
         try
         {
             await App.GetService<PaiMengLauncher.Services.Mcp.McpHostService>().StopAsync();

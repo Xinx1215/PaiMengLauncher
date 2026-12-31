@@ -86,6 +86,32 @@ public partial class PluginSettingsViewModel
         }
     }
 
+    /// <summary>
+    /// Loads the preset list once for a one-shot quick switch without synchronously
+    /// blocking on local-setting reads. Used by the home-page preset shortcut.
+    /// </summary>
+    public bool BeginQuickPresetSwitch()
+    {
+        if (!_deferConfigurationLoading || _presentationActive)
+            return false;
+
+        _presentationActive = true;
+        try
+        {
+            CheckPluginStates();
+            UpdatePaths();
+            LoadConfigurationSynchronously();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("PluginSettingsViewModel.Loading",
+                $"[PluginSettings] Failed to load presets for quick switch: {ex}");
+            ReportConfigurationLoadError(ex);
+            return false;
+        }
+    }
+
     public void RetryConfigurationLoad()
     {
         if (!_deferConfigurationLoading)

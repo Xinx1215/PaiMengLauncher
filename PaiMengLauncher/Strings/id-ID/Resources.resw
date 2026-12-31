@@ -12881,4 +12881,13 @@ Lanjutkan ke halaman proyek?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Sembunyikan postingan komunitas</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Sembunyikan balasan komunitas</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Disembunyikan</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Perluas latar belakang ke panel navigasi</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Tampilkan wallpaper saat ini di belakang panel navigasi kiri agar menyatu dengan halaman. Panel navigasi hanya diblur saat Anda mengaktifkan efek blur akrilik halaman. Nonaktif secara default.</value>
+  </data>
 </root>

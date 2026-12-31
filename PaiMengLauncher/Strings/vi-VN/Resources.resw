@@ -13808,4 +13808,39 @@ Tiếp tục truy cập trang dự án?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Ẩn bài đăng cộng đồng</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Ẩn trả lời cộng đồng</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Đã ẩn</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Mở rộng nền sang thanh điều hướng</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Hiển thị hình nền hiện tại phía sau thanh điều hướng bên trái để hòa cùng trang. Thanh điều hướng chỉ được làm mờ khi bạn tự bật làm mờ acrylic cho trang. Mặc định tắt.</value>
+  </data>
+  <data name="Cutscene_BypassQuickButton" xml:space="preserve">
+    <value>Bỏ qua kiểm tra tài nguyên</value>
+  </data>
+  <data name="Cutscene_BypassQuickTip" xml:space="preserve">
+    <value>Chỉ áp dụng bản vá Persistent sau khi xóa tài nguyên; không xóa hoặc sửa đổi tệp hoạt ảnh, giọng nói hay tệp tài nguyên khác.</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmTitle" xml:space="preserve">
+    <value>Áp dụng bản vá bỏ qua xác minh Persistent</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmBody" xml:space="preserve">
+    <value>Chỉ cập nhật dấu xác minh Persistent và danh sách phiên bản của trò chơi; không xóa hoặc sửa đổi tệp hoạt ảnh, giọng nói hay tệp tài nguyên khác.
+
+Lần áp dụng đầu tiên sẽ sao lưu siêu dữ liệu Persistent gốc; có thể khôi phục trong Thao tác tài nguyên.</value>
+  </data>
+  <data name="Cutscene_BypassQuickApplied" xml:space="preserve">
+    <value>Đã áp dụng bản vá bỏ qua xác minh Persistent: xóa {0} dấu xác minh, nâng cấp {1} danh sách phiên bản, ghi {2} giá trị phiên bản. Không thay đổi tệp tài nguyên trò chơi nào.</value>
+  </data>
+  <data name="Cutscene_BypassEnterNumbers" xml:space="preserve">
+    <value>Không thể tự động xác định đầy đủ các số R / S / D. Hãy nhập thủ công (chỉ chữ số):</value>
+  </data>
+  <data name="Cutscene_BypassRestoreConfirm" xml:space="preserve">
+    <value>Thao tác này khôi phục siêu dữ liệu Persistent từ bản sao lưu được tạo lần đầu và xóa các dấu xác minh được tạo sau đó. Không thay đổi tệp hoạt ảnh, giọng nói hay tài nguyên khác. Tiếp tục?</value>
+  </data>
+  <data name="Cutscene_BypassResolvedVersions" xml:space="preserve">
+    <value>Phiên bản: R{0} / S{1} / D{2}</value>
+  </data>
 </root>

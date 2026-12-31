@@ -339,7 +339,7 @@
                                       Header="{helpers:Loc Key=OfficialBgApiTitle}" IsExpanded="False">
                                 <StackPanel Spacing="8" Padding="0,4,0,0">
                                     <TextBox
-                                        Text="{x:Bind ViewModel.CustomBackgroundApiUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        Text="{x:Bind ViewModel.CustomBackgroundApiUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                         PlaceholderText="{helpers:Loc Key=OfficialBgApiPlaceholder}"
                                         MinWidth="420"
                                         HorizontalAlignment="Left" />

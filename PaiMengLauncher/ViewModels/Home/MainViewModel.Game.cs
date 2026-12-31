@@ -45,6 +45,7 @@ public partial class MainViewModel
     private CancellationTokenSource _launchCts;
     private DateTime _lastLaunchButtonPressTime = DateTime.MinValue;
     private static readonly TimeSpan LaunchButtonCooldown = TimeSpan.FromSeconds(1);
+    private int _launchButtonStateVersion;
 
     partial void OnIsGameLaunchingChanged(bool value) => IsGameNotLaunching = !value;
 
@@ -68,8 +69,25 @@ public partial class MainViewModel
 
     public void UpdateLaunchButtonState()
     {
-        var pathTask = _localSettingsService.ReadSettingAsync("GameInstallationPath");
-        var savedPath = pathTask.Result as string;
+        _ = UpdateLaunchButtonStateAsync();
+    }
+
+    private async Task UpdateLaunchButtonStateAsync()
+    {
+        int version = Interlocked.Increment(ref _launchButtonStateVersion);
+        string? savedPath = null;
+        try
+        {
+            savedPath = await _localSettingsService.ReadSettingAsync("GameInstallationPath") as string;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("MainViewModel.Game", $"Failed to read game path for launch button: {ex.Message}");
+        }
+
+        // Several game-state events can fire together. Let only the newest read update the UI.
+        if (version != Volatile.Read(ref _launchButtonStateVersion))
+            return;
 
         var hasPath = !string.IsNullOrEmpty(savedPath) &&
                       Directory.Exists(savedPath.Trim('"').Trim());
@@ -214,32 +232,14 @@ public partial class MainViewModel
                 break;
 
             case PostLaunchBehavior.Exit:
-                await SaveStateBeforeExitAsync();
                 _dispatcherQueue.TryEnqueue(() =>
                 {
-                    Application.Current.Exit();
+                    if (App.MainWindow is MainWindow mainWindow)
+                        _ = mainWindow.ExitApplicationAsync();
+                    else
+                        Application.Current.Exit();
                 });
                 break;
-        }
-    }
-
-    private async Task SaveStateBeforeExitAsync()
-    {
-        try
-        {
-            var windowSaveService = App.GetService<ILocalSettingsService>();
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
-            var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
-            if (appWindow != null)
-            {
-                var size = appWindow.Size;
-                await windowSaveService.SaveSettingAsync("WindowWidth", size.Width);
-                await windowSaveService.SaveSettingAsync("WindowHeight", size.Height);
-            }
-        }
-        catch
-        {
         }
     }
 

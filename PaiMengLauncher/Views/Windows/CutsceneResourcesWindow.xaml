@@ -320,6 +320,13 @@
                                 <MenuFlyoutItem Text="{helpers:Loc Key=Cutscene_VoicePacks}" Click="OnVoicePacksClick" />
                                 <MenuFlyoutItem x:Name="RestoreCleanedBackupItem" Text="{helpers:Loc Key=Cutscene_RestoreBackupMenu}"
                                                 Click="OnRestoreCleanedBackupClick" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="ApplyBypassMenuItem"
+                                                Text="{helpers:Loc Key=Cutscene_BypassCheck}"
+                                                Click="OnApplyBypassClick" />
+                                <MenuFlyoutItem x:Name="RestoreBypassBackupItem"
+                                                Text="{helpers:Loc Key=Cutscene_BypassRestoreBtn}"
+                                                Click="OnRestoreBypassBackupClick" />
                                 <MenuFlyoutSeparator x:Name="MediaToolsSeparator" Visibility="Collapsed" />
                                 <MenuFlyoutItem x:Name="AutoSetupToolsItem" Text="{helpers:Loc Key=Cutscene_AutoSetupTools}"
                                                 Click="OnAutoSetupToolsClick" Visibility="Collapsed" />
@@ -796,16 +803,26 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </StackPanel>
-                    <Button x:Name="ApplyButton"
-                            Grid.Column="1"
-                            Style="{StaticResource AccentButtonStyle}"
-                            Click="OnApplyClick"
-                            IsEnabled="False">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Style="{StaticResource ButtonIconStyle}" Glyph="&#xF294;" />
-                            <TextBlock Text="{helpers:Loc Key=Cutscene_Apply}" />
-                        </StackPanel>
-                    </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="ApplyBypassButton"
+                                Click="OnApplyBypassClick"
+                                IsEnabled="False"
+                                ToolTipService.ToolTip="{helpers:Loc Key=Cutscene_BypassQuickTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource ButtonIconStyle}" Glyph="&#xE72E;" />
+                                <TextBlock Text="{helpers:Loc Key=Cutscene_BypassQuickButton}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ApplyButton"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="OnApplyClick"
+                                IsEnabled="False">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Style="{StaticResource ButtonIconStyle}" Glyph="&#xF294;" />
+                                <TextBlock Text="{helpers:Loc Key=Cutscene_Apply}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <Grid x:Name="OperationProgress" ColumnSpacing="16" Visibility="Collapsed">

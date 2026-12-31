@@ -12891,4 +12891,13 @@ Continuare verso la pagina del progetto?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Nascondi post della community</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Nascondi risposte della community</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Nascosto</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Estendi lo sfondo al riquadro di navigazione</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Mostra lo sfondo attuale anche dietro il riquadro di navigazione sinistro, così da fondersi con la pagina. Il riquadro viene sfocato solo se attivi lo sfocamento acrilico delle pagine. Disattivato per impostazione predefinita.</value>
+  </data>
 </root>

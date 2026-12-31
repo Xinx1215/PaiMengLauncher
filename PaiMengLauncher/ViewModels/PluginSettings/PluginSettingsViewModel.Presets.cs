@@ -172,7 +172,8 @@ public partial class PluginSettingsViewModel
         {
             var stateFile = Path.Combine(_presetsDir, "active_state.json");
             var stateDict = new Dictionary<string, string> { { "ActiveId", CurrentPreset.Id } };
-            File.WriteAllText(stateFile, JsonSerializer.Serialize(stateDict));
+            lock (AtomicFile.SyncRoot)
+                AtomicFile.WriteAllText(stateFile, JsonSerializer.Serialize(stateDict));
         }
         catch (Exception ex)
         {

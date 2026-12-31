@@ -24,8 +24,33 @@ public sealed class PeriodicUpdateCheckRunner
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
         using var timer = new PeriodicTimer(_interval);
-        await _checkAsync(cancellationToken).ConfigureAwait(false);
-        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+        try
+        {
             await _checkAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch
+        {
+            // A transient network/check failure must not stop future scheduled checks.
+        }
+
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+        {
+            try
+            {
+                await _checkAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch
+            {
+                // Keep the periodic worker alive for the next tick.
+            }
+        }
     }
 }

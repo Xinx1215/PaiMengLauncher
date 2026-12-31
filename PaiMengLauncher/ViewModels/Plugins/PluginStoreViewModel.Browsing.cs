@@ -14,6 +14,8 @@ public partial class PluginStoreViewModel
 {
     #region Store Browsing & Loading
 
+    private int _pluginsLoadVersion;
+
     private async Task LoadCategoriesAsync()
     {
         try
@@ -60,6 +62,7 @@ public partial class PluginStoreViewModel
 
     public async Task LoadPluginsAsync()
     {
+        int loadVersion = Interlocked.Increment(ref _pluginsLoadVersion);
         try
         {
             IsLoading = true;
@@ -76,6 +79,11 @@ public partial class PluginStoreViewModel
                 sort: SortMode,
                 page: CurrentPage,
                 pageSize: 20);
+
+            // Search, category and sort changes can overlap an older request. Only the
+            // newest request may replace the visible list.
+            if (loadVersion != Volatile.Read(ref _pluginsLoadVersion))
+                return;
 
             var savedInstallingStates =
                 new Dictionary<string, (double percent, string status, long downloaded, long total, long speed)>(
@@ -151,6 +159,8 @@ public partial class PluginStoreViewModel
         }
         catch (InvalidOperationException ex)
         {
+            if (loadVersion != Volatile.Read(ref _pluginsLoadVersion))
+                return;
             DebugLog.Info("PluginStoreViewModel.Browsing", $"[PluginStoreVM] {ex.Message}");
             HasError = true;
             ErrorMessage = ex.Message;
@@ -160,6 +170,8 @@ public partial class PluginStoreViewModel
         }
         catch (Exception ex)
         {
+            if (loadVersion != Volatile.Read(ref _pluginsLoadVersion))
+                return;
             DebugLog.Info("PluginStoreViewModel.Browsing", $"[PluginStoreVM] Error loading plugins: {ex}");
             HasError = true;
             ErrorMessage = "PluginStoreLoadFailed".GetLocalized();
@@ -169,7 +181,8 @@ public partial class PluginStoreViewModel
         }
         finally
         {
-            IsLoading = false;
+            if (loadVersion == Volatile.Read(ref _pluginsLoadVersion))
+                IsLoading = false;
         }
     }
 

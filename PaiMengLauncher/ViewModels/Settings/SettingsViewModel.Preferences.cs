@@ -167,7 +167,10 @@ public partial class SettingsViewModel
         IsBackgroundEnabled = enabledJson == null || Convert.ToBoolean(enabledJson);
 
         var acrylicOverlayJson = await _localSettingsService.ReadSettingAsync("IsAcrylicOverlayEnabled");
-        IsAcrylicOverlayEnabled = acrylicOverlayJson == null || Convert.ToBoolean(acrylicOverlayJson);
+        IsAcrylicOverlayEnabled = acrylicOverlayJson != null && Convert.ToBoolean(acrylicOverlayJson);
+
+        var navPaneBackdropJson = await _localSettingsService.ReadSettingAsync(NavigationBackdropSettingKey);
+        IsNavPaneBackdropEnabled = navPaneBackdropJson != null && Convert.ToBoolean(navPaneBackdropJson);
 
         var pageOverlaySemiTransparentJson =
             await _localSettingsService.ReadSettingAsync("IsPageOverlaySemiTransparentEnabled");

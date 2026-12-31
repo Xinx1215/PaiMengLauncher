@@ -12885,4 +12885,13 @@ Los usuarios del servidor global aún pueden importar su historial mediante «Ob
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Ocultar publicaciones de la comunidad</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Ocultar respuestas de la comunidad</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Oculto</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Extender el fondo al panel de navegación</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Muestra el fondo de pantalla actual también detrás del panel de navegación izquierdo para que se funda con la página. El panel solo se desenfoca si activas el desenfoque acrílico de páginas. Desactivado de forma predeterminada.</value>
+  </data>
 </root>

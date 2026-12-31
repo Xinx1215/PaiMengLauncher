@@ -85,7 +85,8 @@ public sealed class UpdateService : IUpdateService, IDisposable
             _downloadClient,
             $"PaiMengLauncher/{AppVersionHelper.NumericVersion}",
             fallbackApiClient: _directApiClient,
-            fallbackDownloadClient: _directDownloadClient);
+            fallbackDownloadClient: _directDownloadClient,
+            diagnostic: message => DebugLog.Info("GithubReleaseClient", message));
     }
 
     public async Task<UpdateCheckResult> CheckUpdateAsync()

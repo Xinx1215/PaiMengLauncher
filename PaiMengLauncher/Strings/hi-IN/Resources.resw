@@ -12879,4 +12879,13 @@ Bilibili समर्थित; Miyoushe लॉगिन आवश्यक न�
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>समुदाय की पोस्ट छिपाएँ</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>समुदाय के उत्तर छिपाएँ</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>छिपा हुआ</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>लिक्विड ग्लास</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>पृष्ठभूमि को नेविगेशन पैन तक बढ़ाएँ</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>मौजूदा वॉलपेपर को बाएँ नेविगेशन पैन के पीछे भी दिखाएँ ताकि वह पृष्ठ के साथ मेल खाए। नेविगेशन पैन केवल तब धुंधला दिखता है जब आप पृष्ठ का ऐक्रेलिक धुंधला प्रभाव चालू करते हैं। डिफ़ॉल्ट रूप से बंद।</value>
+  </data>
 </root>

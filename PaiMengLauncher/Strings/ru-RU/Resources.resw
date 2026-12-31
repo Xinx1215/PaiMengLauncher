@@ -12885,4 +12885,13 @@ UIGF v4.x/3.0/2.x</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Скрыть публикации в сообществе</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Скрыть ответы в сообществе</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Скрыто</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Расширить фон на панель навигации</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Показывать текущие обои также за левой панелью навигации, чтобы она сливалась со страницей. Панель размывается только при включённом вручную акриловом размытии страниц. По умолчанию выключено.</value>
+  </data>
 </root>

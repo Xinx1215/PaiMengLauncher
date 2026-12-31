@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Messaging.Messages;
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
 using PaiMengLauncher.Messages;
+using PaiMengLauncher.Models;
 using PaiMengLauncher.Services;
 using PaiMengLauncher.Services.Background;
 using PaiMengLauncher.Tray;
@@ -106,9 +107,17 @@ public sealed partial class MainWindow : WindowEx
     {
         if (Content is FrameworkElement rootElement)
         {
+            var liquidActive = _isLiquidGlassTheme && !_isMainPageDisplayed;
+            if (liquidActive)
+                ApplyLiquidGlassEngine();
+            else
+                LiquidGlassThemeEngine.Restore();
+
             if (ContentFrame.Content is FrameworkElement page)
             {
                 page.RequestedTheme = rootElement.RequestedTheme;
+                if (liquidActive)
+                    LiquidGlassThemeEngine.ApplyElement(page);
             }
 
             if (AgreementFrame.Content is FrameworkElement agreementPage)
@@ -299,7 +308,25 @@ public sealed partial class MainWindow : WindowEx
         WeakReferenceMessenger.Default.Register<OverlayStyleChangedMessage>(this, (_, m) =>
         {
             _isAcrylicOverlayEnabled = m.Value;
-            dispatcherQueue.TryEnqueue(() => UpdateBackgroundOverlayTheme());
+            dispatcherQueue.TryEnqueue(() =>
+            {
+                UpdateBackgroundOverlayTheme();
+                RefreshPageOverlayForCurrentContent();
+            });
+        });
+
+        WeakReferenceMessenger.Default.Register<ThemePresetChangedMessage>(this, (_, m) =>
+        {
+            var enabled = m.Preset == AppThemePreset.LiquidGlass;
+            if (dispatcherQueue.HasThreadAccess)
+                ApplyLiquidGlassThemePreset(enabled);
+            else
+                dispatcherQueue.TryEnqueue(() => ApplyLiquidGlassThemePreset(enabled));
+        });
+
+        WeakReferenceMessenger.Default.Register<NavigationBackdropChangedMessage>(this, (_, m) =>
+        {
+            dispatcherQueue.TryEnqueue(() => OnNavigationBackdropSettingChanged(m.IsEnabled));
         });
 
         WeakReferenceMessenger.Default.Register<PageOverlayOpacityModeChangedMessage>(this, (_, m) =>
@@ -309,7 +336,7 @@ public sealed partial class MainWindow : WindowEx
             {
                 if (_isOverlayShown)
                 {
-                    PageBackgroundOverlay.Opacity = _isPageOverlaySemiTransparent ? _pageOverlayTargetOpacity : 1.0;
+                    PageBackgroundOverlay.Opacity = GetEffectivePageOverlayOpacity();
                 }
             });
         });
@@ -379,7 +406,7 @@ public sealed partial class MainWindow : WindowEx
 
         WeakReferenceMessenger.Default.Register<WallpaperDisplayChangedMessage>(this, (_, m) =>
         {
-            dispatcherQueue.TryEnqueue(() => ApplyDisplayedWallpaper(m.ImageSource));
+            dispatcherQueue.TryEnqueue(() => ApplyDisplayedWallpaper(m.ImageSource, m.SourceFilePath));
         });
 
         WeakReferenceMessenger.Default.Register<BackgroundOverlayOpacityChangedMessage>(this, (_, m) =>

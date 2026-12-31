@@ -12884,4 +12884,13 @@ Continuer vers la page du projet ?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Masquer les publications de la communauté</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Masquer les réponses de la communauté</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Masqué</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Étendre l’arrière-plan au volet de navigation</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Affiche le fond d’écran actuel derrière le volet de navigation gauche pour qu’il se fonde avec la page. Le volet n’est flouté que si vous activez le flou acrylique des pages. Désactivé par défaut.</value>
+  </data>
 </root>

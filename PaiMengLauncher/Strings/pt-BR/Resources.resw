@@ -12885,4 +12885,13 @@ Continuar para a página do projeto?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Ocultar publicações da comunidade</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Ocultar respostas da comunidade</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Oculto</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Estender o plano de fundo ao painel de navegação</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Mostra o papel de parede atual também atrás do painel de navegação esquerdo para se integrar à página. O painel só fica desfocado quando você ativa o desfoque acrílico das páginas. Desativado por padrão.</value>
+  </data>
 </root>

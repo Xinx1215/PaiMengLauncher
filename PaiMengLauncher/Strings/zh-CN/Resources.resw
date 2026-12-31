@@ -13811,4 +13811,39 @@ UIGF v4.x/3.0/2.x</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>隐藏社区发帖数</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>隐藏社区回复数</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>已隐藏</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>液态玻璃</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>背景延伸至导航栏</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>让当前壁纸也显示在左侧导航栏后面，导航栏与页面融为一体；仅当你手动开启「启用页面亚克力模糊遮罩」时，导航栏才同步显示模糊效果。默认关闭。</value>
+  </data>
+  <data name="Cutscene_BypassQuickButton" xml:space="preserve">
+    <value>跳过资源校验</value>
+  </data>
+  <data name="Cutscene_BypassQuickTip" xml:space="preserve">
+    <value>仅应用删除资源后的 Persistent 补丁，不删除或修改动画、语音等资源文件。</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmTitle" xml:space="preserve">
+    <value>应用 Persistent 校验跳过补丁</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmBody" xml:space="preserve">
+    <value>将只更新游戏的 Persistent 校验标记和版本清单，不会删除或修改动画、语音等资源文件。
+
+首次应用会备份原始 Persistent 元数据，可在“资源操作”中还原。</value>
+  </data>
+  <data name="Cutscene_BypassQuickApplied" xml:space="preserve">
+    <value>已应用 Persistent 校验跳过补丁：移除 {0} 个校验标记，提升 {1} 组版本清单，写入 {2} 个版本号。未改动任何游戏资源文件。</value>
+  </data>
+  <data name="Cutscene_BypassEnterNumbers" xml:space="preserve">
+    <value>未能自动确定完整的 R / S / D 版本号，请手动填写（纯数字）：</value>
+  </data>
+  <data name="Cutscene_BypassRestoreConfirm" xml:space="preserve">
+    <value>将用首次应用补丁时保存的备份还原 Persistent 元数据，并移除后来生成的校验标记。不会改动动画、语音等资源文件。是否继续？</value>
+  </data>
+  <data name="Cutscene_BypassResolvedVersions" xml:space="preserve">
+    <value>版本号：R{0} / S{1} / D{2}</value>
+  </data>
 </root>

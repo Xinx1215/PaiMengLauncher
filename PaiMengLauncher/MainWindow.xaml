@@ -76,6 +76,24 @@
                        Visibility="Collapsed" />
         </Grid>
 
+        <!-- Optional extension of the wallpaper/Liquid Glass backdrop behind the pane. -->
+        <Grid x:Name="NavPaneBackdropHost"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              Width="60"
+              IsHitTestVisible="False"
+              Visibility="Collapsed">
+            <Image x:Name="NavPaneBackdropImage"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   Stretch="UniformToFill"
+                   IsHitTestVisible="False" />
+            <Rectangle x:Name="NavPaneBackdropTint"
+                       HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"
+                       IsHitTestVisible="False" />
+        </Grid>
+
         <Frame x:Name="AgreementFrame" Visibility="Collapsed" Background="Transparent" />
 
         <NavigationView x:Name="NavigationView"

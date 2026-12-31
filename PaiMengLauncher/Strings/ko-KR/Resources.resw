@@ -12881,4 +12881,13 @@ UID {1}용 새 데이터 아카이브를 만드시겠습니까?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>커뮤니티 게시글 수 숨기기</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>커뮤니티 댓글 수 숨기기</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>숨김</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>리퀴드 글래스</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>탐색 창까지 배경 확장</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>현재 배경 화면을 왼쪽 탐색 창 뒤에도 표시하여 페이지와 이어지게 합니다. 탐색 창은 페이지 아크릴 흐림 효과를 직접 켠 경우에만 흐려집니다. 기본값은 꺼짐입니다.</value>
+  </data>
 </root>

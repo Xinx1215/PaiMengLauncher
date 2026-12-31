@@ -34,6 +34,7 @@ public static class RandomBackgroundService
 
     private static readonly HttpClient Client;
     private static readonly object DisplayedImageLock = new();
+    private static readonly object CacheGate = new();
     private static byte[]? _lastDisplayedBytes;
     private static string? _lastDisplayedPath;
     private static volatile string? _challengeCookie;
@@ -143,7 +144,7 @@ public static class RandomBackgroundService
         if (string.IsNullOrEmpty(directory))
             return false;
 
-        var temp = PinnedImagePath + ".tmp";
+        var temp = PinnedImagePath + $".{Guid.NewGuid():N}.tmp";
         try
         {
             Directory.CreateDirectory(directory);
@@ -240,16 +241,35 @@ public static class RandomBackgroundService
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
 
-        if (response.Content.Headers.ContentLength is > MaxDownloadBytes)
-            return (null, null);
-
-        var bytes = await response.Content.ReadAsByteArrayAsync();
-        if (bytes.Length is 0 or > MaxDownloadBytes)
-            return (null, null);
-
         var mediaType = response.Content.Headers.ContentType?.MediaType;
-        if (!string.IsNullOrEmpty(mediaType) &&
-            mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        var isImage = !string.IsNullOrEmpty(mediaType) &&
+                      mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        var limit = isImage ? MaxDownloadBytes : MaxChallengeBytes;
+        if (response.Content.Headers.ContentLength is > MaxDownloadBytes ||
+            response.Content.Headers.ContentLength is > 0 && !isImage &&
+            response.Content.Headers.ContentLength > limit)
+            return (null, null);
+
+        // Read incrementally so chunked or compressed responses cannot allocate more
+        // than the configured limit before the size check runs.
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int total = 0;
+        while (true)
+        {
+            int read = await stream.ReadAsync(chunk);
+            if (read == 0) break;
+            total += read;
+            if (total > limit) return (null, null);
+            buffer.Write(chunk, 0, read);
+        }
+
+        if (total == 0)
+            return (null, null);
+
+        var bytes = buffer.ToArray();
+        if (isImage)
             return (bytes, null);
 
         return (null, ReadChallengeArg(bytes));
@@ -320,17 +340,17 @@ public static class RandomBackgroundService
             var temp = Path.Combine(CacheDirectory, $"next_{Guid.NewGuid():N}.tmp");
             await File.WriteAllBytesAsync(temp, bytes);
 
-            if (generation != Volatile.Read(ref _generation))
-            {
-                TryDelete(temp);
-                return;
-            }
-
             var cachePath = GetCacheFilePath(type);
-            File.Move(temp, cachePath, true);
+            lock (CacheGate)
+            {
+                if (generation != Volatile.Read(ref _generation))
+                {
+                    TryDelete(temp);
+                    return;
+                }
 
-            if (generation != Volatile.Read(ref _generation))
-                TryDelete(cachePath);
+                File.Move(temp, cachePath, true);
+            }
         }
         catch (Exception ex)
         {
@@ -341,15 +361,18 @@ public static class RandomBackgroundService
 
     public static void ClearCache()
     {
-        Interlocked.Increment(ref _generation);
-        try
+        lock (CacheGate)
         {
-            if (Directory.Exists(CacheDirectory))
-                Directory.Delete(CacheDirectory, true);
-        }
-        catch (Exception ex)
-        {
-            DebugLog.Info("RandomBackgroundService", $"[RandomBackground] Failed to clean cache: {ex.Message}");
+            Interlocked.Increment(ref _generation);
+            try
+            {
+                if (Directory.Exists(CacheDirectory))
+                    Directory.Delete(CacheDirectory, true);
+            }
+            catch (Exception ex)
+            {
+                DebugLog.Info("RandomBackgroundService", $"[RandomBackground] Failed to clean cache: {ex.Message}");
+            }
         }
     }
 

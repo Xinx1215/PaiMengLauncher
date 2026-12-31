@@ -92,7 +92,16 @@ public partial class MainViewModel
         if (targetPreset == null) return;
         try
         {
-            var pluginVM = new PluginSettingsViewModel();
+            // The full settings page loads preferences asynchronously. Quick switching only
+            // needs the preset list and INI write, so avoid the synchronous preference reads
+            // in the default constructor on the UI thread.
+            var pluginVM = new PluginSettingsViewModel(deferConfigurationLoading: true);
+            if (!pluginVM.BeginQuickPresetSwitch())
+            {
+                _notificationService.Show("Main_PresetSwitchFailed".GetLocalized(),
+                    "Main_PresetNotFound".GetLocalized(), NotificationType.Error, 3000);
+                return;
+            }
 
             var fullPreset = pluginVM.AvailablePresets.FirstOrDefault(p => p.Id == targetPreset.Id);
 

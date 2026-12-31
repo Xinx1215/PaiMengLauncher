@@ -279,9 +279,12 @@ public sealed partial class CutsceneResourcesWindow : Window
         CatalogSetup.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         ManagementHeader.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         ManagementList.Visibility = ManagementHeader.Visibility;
-        ChangeActions.Visibility = _catalog is not null ? Visibility.Visible : Visibility.Collapsed;
-        Footer.Visibility = ChangeActions.Visibility == Visibility.Visible || OperationProgress.Visibility == Visibility.Visible
-            ? Visibility.Visible : Visibility.Collapsed;
+        // The resource rows depend on a readable catalog, but the Persistent
+        // verification-bypass patch works directly on the game's metadata files.
+        // Keep the footer (and its independent patch button) reachable even when
+        // the online resource catalog cannot be loaded.
+        ChangeActions.Visibility = Visibility.Visible;
+        Footer.Visibility = Visibility.Visible;
     }
 
     private void UpdateGameVersionHeader()
@@ -729,6 +732,10 @@ public sealed partial class CutsceneResourcesWindow : Window
         RemovalText.Text = string.Format("Cutscene_DeleteSummary".GetLocalized(), FormatSize(removalBytes));
         DownloadText.Text = string.Format("Cutscene_DownloadSummary".GetLocalized(), FormatSize(downloadBytes));
         ApplyButton.IsEnabled = !_busy && (removalCount > 0 || downloadCount > 0);
+        bool canApplyBypass = !_busy;
+        ApplyBypassButton.IsEnabled = canApplyBypass;
+        ApplyBypassMenuItem.IsEnabled = canApplyBypass;
+        RestoreBypassBackupItem.IsEnabled = canApplyBypass;
         int pendingCount = removalCount + downloadCount;
         PendingOnlyButton.Content = string.Format("Cutscene_PendingFilter".GetLocalized(), pendingCount);
         PendingOnlyButton.Visibility = pendingCount > 0 || PendingOnlyButton.IsChecked == true

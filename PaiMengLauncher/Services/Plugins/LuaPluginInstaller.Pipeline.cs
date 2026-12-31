@@ -65,7 +65,8 @@ public partial class LuaPluginInstaller
             LogMessage($"Downloading Lua script from: {luaScriptUrl}");
 
             var luaScript =
-                await _storeService.DownloadLuaScriptAsync(luaScriptUrl, expectedLuaHash, dlToken, accessToken);
+                await _storeService.DownloadLuaScriptAsync(luaScriptUrl, expectedLuaHash, dlToken, accessToken,
+                    cancellationToken);
 
             ReportProgress(3, "PluginStoreScriptScanning".GetLocalized());
             LogMessage("Running Lua security validation...");

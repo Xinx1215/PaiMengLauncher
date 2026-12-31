@@ -146,6 +146,23 @@ public partial class PluginStoreViewModel
 
             _operationOutcome = outcome;
             FinishOperation(item);
+
+            // A store refresh during the install replaces every row with a new
+            // PluginStoreItem. The operation still completes against its original
+            // object, so mirror the terminal state into the row that is on screen now.
+            var visibleItem = Plugins.FirstOrDefault(p =>
+                string.Equals(p.Id, item.Id, StringComparison.Ordinal));
+            if (visibleItem != null && !ReferenceEquals(visibleItem, item))
+            {
+                visibleItem.State = item.State;
+                visibleItem.IsInstallInProgress = false;
+                visibleItem.InstallProgress = item.InstallProgress;
+                visibleItem.InstallProgressPercent = item.InstallProgressPercent;
+                visibleItem.InstallStatusText = item.InstallStatusText;
+                visibleItem.DownloadedBytes = item.DownloadedBytes;
+                visibleItem.TotalDownloadBytes = item.TotalDownloadBytes;
+                visibleItem.DownloadSpeedBytesPerSecond = item.DownloadSpeedBytesPerSecond;
+            }
         }
     }
 

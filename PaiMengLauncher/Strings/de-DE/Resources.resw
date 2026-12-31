@@ -12885,4 +12885,13 @@ Zur Projektseite fortfahren?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Community-Beiträge ausblenden</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Community-Antworten ausblenden</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Ausgeblendet</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Hintergrund auf Navigationsbereich ausdehnen</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Zeigt das aktuelle Hintergrundbild auch hinter dem linken Navigationsbereich an, damit es mit der Seite verschmilzt. Der Navigationsbereich wird nur unscharf dargestellt, wenn die Acryl-Unschärfe der Seite aktiviert ist. Standardmäßig aus.</value>
+  </data>
 </root>

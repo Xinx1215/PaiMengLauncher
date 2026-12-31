@@ -282,7 +282,7 @@ public sealed partial class MainPage
 
             _officialWallpaperIndex = -1;
             _officialHeroShowsCustom = true;
-            ShowHeroBitmap(bitmap, "custom:" + Path.GetFullPath(path), animate, forceRefresh);
+            ShowHeroBitmap(bitmap, "custom:" + Path.GetFullPath(path), animate, forceRefresh, path);
             ClearOfficialWallpaperSelection();
             UpdateOfficialHeroTimer();
             return true;
@@ -304,7 +304,8 @@ public sealed partial class MainPage
     }
 
     /// <summary>只用一层 Image 显示当前背景；更换时在上层淡入，旧图留在下层。</summary>
-    private void ShowHeroBitmap(ImageSource bitmap, string imageKey, bool animate, bool forceRefresh = false)
+    private void ShowHeroBitmap(ImageSource bitmap, string imageKey, bool animate,
+        bool forceRefresh = false, string? sourceFilePath = null)
     {
         if (!forceRefresh && string.Equals(_officialHeroDisplayedUri, imageKey, StringComparison.OrdinalIgnoreCase))
         {
@@ -352,7 +353,7 @@ public sealed partial class MainPage
         }
 
         _officialHeroDisplayedUri = imageKey;
-        WeakReferenceMessenger.Default.Send(new WallpaperDisplayChangedMessage(bitmap));
+        WeakReferenceMessenger.Default.Send(new WallpaperDisplayChangedMessage(bitmap, sourceFilePath));
     }
 
     private async Task<bool> ShowOfficialWallpaperAsync(int index, bool animate, bool forceRefresh)
@@ -395,7 +396,8 @@ public sealed partial class MainPage
         }
 
         _officialHeroShowsCustom = false;
-        ShowHeroBitmap(image, wallpaper.ImageUri, animate, forceRefresh);
+        ShowHeroBitmap(image, wallpaper.ImageUri, animate, forceRefresh,
+            Path.Combine(AppContext.BaseDirectory, "Assets", "Official", $"hero-{index + 1}.jpg"));
         _officialWallpaperIndex = index;
         UpdateOfficialWallpaperSelection(index, wallpaper);
         return true;

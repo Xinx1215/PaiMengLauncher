@@ -301,6 +301,16 @@ namespace PaiMengLauncher.Services
 
         public void StopOverlay()
         {
+            StopOverlayCore(expectedGeneration: null);
+        }
+
+        private void StopOverlayIfCurrent(int generation)
+        {
+            StopOverlayCore(generation);
+        }
+
+        private void StopOverlayCore(int? expectedGeneration)
+        {
             IntPtr hwnd;
             TraceEventSession? session;
             Thread? overlayThread;
@@ -309,6 +319,7 @@ namespace PaiMengLauncher.Services
             lock (_lifecycleLock)
             {
                 if (!_isRunning) return;
+                if (expectedGeneration.HasValue && _runVersion != expectedGeneration.Value) return;
                 _isRunning = false;
                 _runVersion++;
                 hwnd = _overlayHwnd;
@@ -472,14 +483,18 @@ namespace PaiMengLauncher.Services
                         if (process is null || process.HasExited)
                         {
                             Log("Target process exited, terminating monitor.");
-                            StopOverlay();
+                            StopOverlayIfCurrent(generation);
                             break;
                         }
                     }
 
                     bool foreground = targetPid > 0 && IsTargetForeground(targetPid);
                     UpdateOverlayVisibility(generation, foreground);
-                    Volatile.Write(ref _samplingActive, foreground ? 1 : 0);
+                    lock (_lifecycleLock)
+                    {
+                        if (IsCurrentRun(generation))
+                            Volatile.Write(ref _samplingActive, foreground ? 1 : 0);
+                    }
                     if (!foreground)
                     {
                         // Game minimized or another app is in use: do not enumerate
@@ -554,7 +569,7 @@ namespace PaiMengLauncher.Services
                 }
                 catch
                 {
-                    if (IsCurrentRun(generation)) StopOverlay();
+                    StopOverlayIfCurrent(generation);
                     break;
                 }
             }
@@ -662,7 +677,7 @@ namespace PaiMengLauncher.Services
                 if (brush != IntPtr.Zero) DeleteObject(brush);
                 GC.KeepAlive(wndProc);
                 Log("Window Render Thread Exited.");
-                if (failed && IsCurrentRun(generation)) StopOverlay();
+        if (failed) StopOverlayIfCurrent(generation);
             }
         }
 

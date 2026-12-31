@@ -244,17 +244,7 @@ namespace PaiMengLauncher.ViewModels
             {
             }
 
-            if (BackgroundVideoPlayer != null)
-            {
-                try
-                {
-                    BackgroundVideoPlayer.Pause();
-                    BackgroundVideoPlayer = null;
-                }
-                catch
-                {
-                }
-            }
+            ClearBackground();
 
             WeakReferenceMessenger.Default.UnregisterAll(this);
         }

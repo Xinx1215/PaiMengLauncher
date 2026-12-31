@@ -5,6 +5,7 @@ Licensed under the MIT License.
 
 using PaiMengLauncher.Contracts.Services;
 using PaiMengLauncher.Helpers;
+using PaiMengLauncher.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -15,6 +16,7 @@ namespace PaiMengLauncher.Services
     public class ThemeSelectorService : IThemeSelectorService
     {
         private const string SettingsKey = "AppBackgroundRequestedTheme";
+        private const string PresetSettingsKey = "AppThemePreset";
 
         public ElementTheme Theme
         {
@@ -22,7 +24,10 @@ namespace PaiMengLauncher.Services
             set;
         } = ElementTheme.Light;
 
+        public AppThemePreset Preset { get; private set; } = AppThemePreset.Light;
+
         private readonly ILocalSettingsService _localSettingsService;
+        private readonly SemaphoreSlim _themeGate = new(1, 1);
 
         public ThemeSelectorService(ILocalSettingsService localSettingsService)
         {
@@ -31,7 +36,22 @@ namespace PaiMengLauncher.Services
 
         public async Task InitializeAsync()
         {
-            Theme = await LoadThemeFromSettingsAsync();
+            var storedPreset = await _localSettingsService.ReadSettingAsync(PresetSettingsKey);
+            if (storedPreset != null && Enum.TryParse(storedPreset.ToString(), out AppThemePreset preset))
+            {
+                Preset = preset;
+                Theme = PresetToElementTheme(Preset);
+            }
+            else
+            {
+                Theme = await LoadThemeFromSettingsAsync();
+                Preset = Theme switch
+                {
+                    ElementTheme.Dark => AppThemePreset.Dark,
+                    ElementTheme.Default => AppThemePreset.System,
+                    _ => AppThemePreset.Light
+                };
+            }
 
             try
             {
@@ -52,75 +72,70 @@ namespace PaiMengLauncher.Services
 
         public async Task SetThemeAsync(ElementTheme theme)
         {
-            Theme = theme;
+            await _themeGate.WaitAsync();
+            try
+            {
+                Theme = theme;
+                Preset = theme switch
+                {
+                    ElementTheme.Dark => AppThemePreset.Dark,
+                    ElementTheme.Default => AppThemePreset.System,
+                    _ => AppThemePreset.Light
+                };
 
-            await SetRequestedThemeAsync();
-            await SaveThemeInSettingsAsync(Theme);
+                await SavePresetInSettingsAsync(Preset);
+                await ApplyRequestedThemeCoreAsync();
+                await SaveThemeInSettingsAsync(Theme);
+            }
+            finally
+            {
+                _themeGate.Release();
+            }
+        }
+
+        public async Task SetThemePresetAsync(AppThemePreset preset)
+        {
+            await _themeGate.WaitAsync();
+            try
+            {
+                Preset = preset;
+                Theme = PresetToElementTheme(preset);
+
+                await SavePresetInSettingsAsync(preset);
+                await SaveThemeInSettingsAsync(Theme);
+                await ApplyRequestedThemeCoreAsync();
+            }
+            finally
+            {
+                _themeGate.Release();
+            }
         }
 
         public async Task SetRequestedThemeAsync()
         {
+            await _themeGate.WaitAsync();
+            try
+            {
+                await ApplyRequestedThemeCoreAsync();
+            }
+            finally
+            {
+                _themeGate.Release();
+            }
+        }
+
+        private Task ApplyRequestedThemeCoreAsync()
+        {
             if (App.MainWindow?.Content is FrameworkElement rootElement)
             {
-                if (rootElement is Panel rootPanel && rootElement.ActualWidth > 0 && rootElement.ActualHeight > 0)
-                {
-                    try
-                    {
-                        var rtb = new RenderTargetBitmap();
-                        await rtb.RenderAsync(rootElement);
-
-                        var image = new Image
-                        {
-                            Source = rtb,
-                            Stretch = Microsoft.UI.Xaml.Media.Stretch.None,
-                            HorizontalAlignment = HorizontalAlignment.Left,
-                            VerticalAlignment = VerticalAlignment.Top,
-                            IsHitTestVisible = false,
-                            Width = rootElement.ActualWidth,
-                            Height = rootElement.ActualHeight
-                        };
-                        ImageFadeInHelper.SetIsFadeInEnabled(image, false);
-
-                        Canvas.SetZIndex(image, 10000);
-                        rootPanel.Children.Add(image);
-
-                        rootElement.RequestedTheme = Theme;
-                        TitleBarHelper.UpdateTitleBar(Theme);
-
-                        var storyboard = new Storyboard();
-                        var animation = new DoubleAnimation
-                        {
-                            From = 1.0,
-                            To = 0.0,
-                            Duration = new Duration(TimeSpan.FromMilliseconds(400)),
-                            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                        };
-
-                        Storyboard.SetTarget(animation, image);
-                        Storyboard.SetTargetProperty(animation, "Opacity");
-                        storyboard.Children.Add(animation);
-
-                        storyboard.Completed += (s, e) =>
-                        {
-                            rootPanel.Children.Remove(image);
-                        };
-
-                        storyboard.Begin();
-                    }
-                    catch
-                    {
-                        rootElement.RequestedTheme = Theme;
-                        TitleBarHelper.UpdateTitleBar(Theme);
-                    }
-                }
-                else
-                {
-                    rootElement.RequestedTheme = Theme;
-                    TitleBarHelper.UpdateTitleBar(Theme);
-                }
+                // Switching the theme is cheap. The old implementation captured the whole
+                // window into a RenderTargetBitmap on every switch, causing large UI-thread
+                // stalls and memory spikes. Apply the theme in place instead.
+                rootElement.RequestedTheme = Theme;
+                TitleBarHelper.UpdateTitleBar(Theme);
             }
 
-            await Task.CompletedTask;
+            return Task.CompletedTask;
         }
 
         private async Task<ElementTheme> LoadThemeFromSettingsAsync()
@@ -136,6 +151,23 @@ namespace PaiMengLauncher.Services
         private async Task SaveThemeInSettingsAsync(ElementTheme theme)
         {
             await _localSettingsService.SaveSettingAsync(SettingsKey, theme.ToString());
+        }
+
+        private async Task SavePresetInSettingsAsync(AppThemePreset preset)
+        {
+            await _localSettingsService.SaveSettingAsync(PresetSettingsKey, preset.ToString());
+        }
+
+        private static ElementTheme PresetToElementTheme(AppThemePreset preset)
+        {
+            return preset switch
+            {
+                AppThemePreset.Light => ElementTheme.Light,
+                AppThemePreset.Dark => ElementTheme.Dark,
+                AppThemePreset.System => ElementTheme.Default,
+                AppThemePreset.LiquidGlass => ElementTheme.Dark,
+                _ => ElementTheme.Default
+            };
         }
     }
 }

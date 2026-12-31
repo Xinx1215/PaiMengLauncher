@@ -13811,4 +13811,39 @@ Continue to the project page?</value>
   <data name="Privacy_HideCommunityPosts" xml:space="preserve"><value>Hide community posts</value></data>
   <data name="Privacy_HideCommunityReplies" xml:space="preserve"><value>Hide community replies</value></data>
   <data name="Privacy_HiddenValue" xml:space="preserve"><value>Hidden</value></data>
+  <data name="ThemeLiquidGlass" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="ExtendBackgroundToNavPane" xml:space="preserve">
+    <value>Extend background to navigation pane</value>
+  </data>
+  <data name="ExtendBackgroundToNavPaneNote" xml:space="preserve">
+    <value>Show the current wallpaper behind the left navigation pane so it blends with the page. The navigation pane is blurred only when you turn on the page acrylic blur overlay. Off by default.</value>
+  </data>
+  <data name="Cutscene_BypassQuickButton" xml:space="preserve">
+    <value>Skip resource check</value>
+  </data>
+  <data name="Cutscene_BypassQuickTip" xml:space="preserve">
+    <value>Applies only the Persistent patch for removed resources. Animation, voice, and other resource files are not deleted or changed.</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmTitle" xml:space="preserve">
+    <value>Apply Persistent verification-skip patch</value>
+  </data>
+  <data name="Cutscene_BypassQuickConfirmBody" xml:space="preserve">
+    <value>Only the game's Persistent verification markers and version manifests will be updated. Animation, voice, and other resource files are not deleted or modified.
+
+The original Persistent metadata is backed up on first use and can be restored from Resource actions.</value>
+  </data>
+  <data name="Cutscene_BypassQuickApplied" xml:space="preserve">
+    <value>Applied the Persistent verification-skip patch: removed {0} verification marker(s), promoted {1} manifest(s), wrote {2} revision value(s). No game resource files were changed.</value>
+  </data>
+  <data name="Cutscene_BypassEnterNumbers" xml:space="preserve">
+    <value>Could not determine all R / S / D numbers automatically. Enter them manually (digits only):</value>
+  </data>
+  <data name="Cutscene_BypassRestoreConfirm" xml:space="preserve">
+    <value>This restores Persistent metadata from the backup created on first use and removes verification markers created afterwards. Animation, voice, and other resource files are not changed. Continue?</value>
+  </data>
+  <data name="Cutscene_BypassResolvedVersions" xml:space="preserve">
+    <value>Version: R{0} / S{1} / D{2}</value>
+  </data>
 </root>

@@ -404,15 +404,35 @@ public class PluginStoreService
     }
 
     public async Task<string> DownloadLuaScriptAsync(string luaUrl, string? expectedHash = null,
-        string? dlToken = null, string? accessToken = null)
+        string? dlToken = null, string? accessToken = null, CancellationToken cancellationToken = default)
     {
         var url = AppendTokens(luaUrl, dlToken, accessToken);
 
         try
         {
             DebugLog.Info("PluginStoreService", $"[PluginStoreService] Downloading Lua script: {url}");
-            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseContentRead);
-            var body = await response.Content.ReadAsStringAsync();
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
+            const long maxLuaBytes = 4 * 1024 * 1024;
+            long? contentLength = response.Content.Headers.ContentLength;
+            if (contentLength is > maxLuaBytes)
+                throw new InvalidDataException("PluginStoreDownloadLuaFailed".GetLocalized());
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true,
+                8192, leaveOpen: false);
+            var buffer = new char[8192];
+            var script = new System.Text.StringBuilder();
+            long totalChars = 0;
+            int read;
+            while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+            {
+                totalChars += read;
+                if (totalChars > maxLuaBytes)
+                    throw new InvalidDataException("PluginStoreDownloadLuaFailed".GetLocalized());
+                script.Append(buffer, 0, read);
+            }
+            string body = script.ToString();
 
             CheckBodyForErrorGate(body, ExtractPluginIdFromUrl(luaUrl));
 
@@ -469,6 +489,7 @@ public class PluginStoreService
         IProgress<DownloadProgressInfo>? progress, string? expectedHash,
         bool checkErrorGate, CancellationToken cancellationToken)
     {
+        bool destinationCreated = false;
         try
         {
             DebugLog.Info("PluginStoreService", $"[PluginStoreService] Downloading file: {url} -> {destinationPath}");
@@ -479,7 +500,7 @@ public class PluginStoreService
             var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
             if (contentType.Contains("json"))
             {
-                var body = await response.Content.ReadAsStringAsync();
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 if (checkErrorGate)
                 {
                     CheckBodyForErrorGate(body, ExtractPluginIdFromUrl(url));
@@ -489,12 +510,15 @@ public class PluginStoreService
                     string.Format("PluginStoreHttpError".GetLocalized(), (int)response.StatusCode,
                         body.Length > 200 ? body[..200] : body));
             }
+            if (!response.IsSuccessStatusCode)
+                response.EnsureSuccessStatusCode();
 
             var totalBytes = response.Content.Headers.ContentLength ?? -1;
 
-            await using var contentStream = await response.Content.ReadAsStreamAsync();
+            await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
             await using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write,
                 FileShare.None, 8192, useAsync: true);
+            destinationCreated = true;
 
             using var sha256 = System.Security.Cryptography.SHA256.Create();
             var buffer = new byte[8192];
@@ -587,15 +611,8 @@ public class PluginStoreService
         {
             DebugLog.Info("PluginStoreService",
                 $"[PluginStoreService] Download cancelled, cleaning up partial file: {destinationPath}");
-            try
-            {
-                File.Delete(destinationPath);
-            }
-            catch (Exception ex)
-            {
-                DebugLog.Info("PluginStoreService",
-                    $"[PluginStoreService] Failed to delete partial file: {ex.Message}");
-            }
+            if (destinationCreated)
+                TryDeletePartialDownload(destinationPath);
 
             throw;
         }
@@ -607,9 +624,23 @@ public class PluginStoreService
         }
         catch (Exception ex)
         {
+            if (destinationCreated)
+                TryDeletePartialDownload(destinationPath);
             DebugLog.Info("PluginStoreService", $"[PluginStoreService] Error downloading file: {ex.Message}");
             throw new InvalidOperationException(
                 string.Format("PluginStoreDownloadFileError".GetLocalized(), ex.Message), ex);
+        }
+    }
+
+    private static void TryDeletePartialDownload(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Info("PluginStoreService", $"[PluginStoreService] Failed to delete partial file: {ex.Message}");
         }
     }
 

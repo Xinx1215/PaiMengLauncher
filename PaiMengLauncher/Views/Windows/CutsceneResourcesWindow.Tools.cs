@@ -16,6 +16,8 @@ namespace PaiMengLauncher.Views;
 
 public sealed partial class CutsceneResourcesWindow
 {
+    private bool _bypassPromptOpen;
+
     private sealed record MediaTool(string FileName, string Setting, string TitleKey, string HintKey,
         string DownloadKey, string Website);
 
@@ -871,15 +873,288 @@ public sealed partial class CutsceneResourcesWindow
         }
         catch (Exception ex)
         {
-            DebugLog.Info(nameof(CutsceneResourcesWindow), $"Resource action failed ({ex.GetType().Name}).");
+            DebugLog.Info(nameof(CutsceneResourcesWindow),
+                $"Resource action failed ({ex.GetType().Name}): {ex.Message}");
             if (!_closed)
-                ShowNotice(InfoBarSeverity.Error, ex is InvalidOperationException ? ex.Message : failureKey.GetLocalized());
+            {
+                string message = ex is InvalidOperationException
+                    ? ex.Message
+                    : $"{failureKey.GetLocalized()} {ex.Message}".Trim();
+                ShowNotice(InfoBarSeverity.Error, message);
+            }
         }
         finally
         {
             _work = null;
             if (!_closed)
                 SetBusy(false);
+        }
+    }
+
+    private static bool IsValidBypassRevision(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length is >= 1 and <= 12 &&
+        value.All(char.IsDigit);
+
+    /// <summary>
+    /// Applies only the Persistent verification-skip patch that normally follows a resource
+    /// removal. It never selects, removes or rewrites animation/voice resource files.
+    /// </summary>
+    private async void OnApplyBypassClick(object sender, RoutedEventArgs args)
+    {
+        if (_busy || _bypassPromptOpen)
+            return;
+
+        _bypassPromptOpen = true;
+        try
+        {
+            string? gameDir = await GetGameDirectoryAsync();
+            if (_closed)
+                return;
+            if (string.IsNullOrWhiteSpace(gameDir))
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Err_GamePathNotFound".GetLocalized());
+                return;
+            }
+            GameServerScheme? scheme = App.GetService<GameServerConfigurationService>()
+                .TryDetectCurrentScheme(gameDir);
+            if (scheme is null)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "AdvancedServerSwitch_UnknownCurrent".GetLocalized());
+                return;
+            }
+            bool isOversea = scheme.IsOversea;
+            CutscenePersistentStatus status = await Task.Run(
+                () => CutsceneProtectionService.InspectPersistent(gameDir, isOversea));
+            if (_closed)
+                return;
+            if (!status.Exists)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_BypassNoPersistent".GetLocalized());
+                return;
+            }
+
+            string res = IsValidBypassRevision(status.DetectedLogRes)
+                ? status.DetectedLogRes!
+                : IsValidBypassRevision(status.CurrentResRevision) ? status.CurrentResRevision! : string.Empty;
+            string silence = IsValidBypassRevision(status.DetectedLogSilence)
+                ? status.DetectedLogSilence!
+                : IsValidBypassRevision(status.CurrentSilenceRevision) ? status.CurrentSilenceRevision! : string.Empty;
+            string data = IsValidBypassRevision(status.DetectedLogData)
+                ? status.DetectedLogData!
+                : IsValidBypassRevision(status.CurrentDataRevision) ? status.CurrentDataRevision! : string.Empty;
+            bool complete = IsValidBypassRevision(res) && IsValidBypassRevision(silence) &&
+                            IsValidBypassRevision(data);
+
+            var panel = new StackPanel { Spacing = 10 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Cutscene_BypassQuickConfirmBody".GetLocalized(),
+                TextWrapping = TextWrapping.Wrap
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Cutscene_BypassRiskWarning".GetLocalized(),
+                TextWrapping = TextWrapping.Wrap
+            });
+            var versionsText = new TextBlock
+            {
+                Text = string.Format("Cutscene_BypassResolvedVersions".GetLocalized(), res, silence, data),
+                TextWrapping = TextWrapping.Wrap
+            };
+            panel.Children.Add(versionsText);
+
+            TextBox? resInput = null;
+            TextBox? silenceInput = null;
+            TextBox? dataInput = null;
+            if (!complete)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "Cutscene_BypassEnterNumbers".GetLocalized(),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                resInput = new TextBox { Header = "R", Text = res, MaxLength = 12 };
+                silenceInput = new TextBox { Header = "S", Text = silence, MaxLength = 12 };
+                dataInput = new TextBox { Header = "D", Text = data, MaxLength = 12 };
+                panel.Children.Add(resInput);
+                panel.Children.Add(silenceInput);
+                panel.Children.Add(dataInput);
+            }
+            var validation = new TextBlock
+            {
+                Text = "Cutscene_BypassInvalidNumbers".GetLocalized(),
+                TextWrapping = TextWrapping.Wrap,
+                Visibility = Visibility.Collapsed
+            };
+            panel.Children.Add(validation);
+
+            var dialog = new ContentDialog
+            {
+                Title = "Cutscene_BypassQuickConfirmTitle".GetLocalized(),
+                Content = new ScrollViewer { Content = panel },
+                PrimaryButtonText = "Cutscene_BypassApplyBtn".GetLocalized(),
+                CloseButtonText = "CancelBtn".GetLocalized(),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = RootGrid.XamlRoot
+            };
+            dialog.PrimaryButtonClick += (_, e) =>
+            {
+                if (resInput is null || silenceInput is null || dataInput is null)
+                    return;
+                string r = resInput.Text.Trim();
+                string s = silenceInput.Text.Trim();
+                string d = dataInput.Text.Trim();
+                if (!IsValidBypassRevision(r) || !IsValidBypassRevision(s) || !IsValidBypassRevision(d))
+                {
+                    e.Cancel = true;
+                    validation.Visibility = Visibility.Visible;
+                    return;
+                }
+                res = r;
+                silence = s;
+                data = d;
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary || _closed)
+                return;
+
+            string? latestDir = await GetGameDirectoryAsync();
+            if (_closed)
+                return;
+            if (string.IsNullOrWhiteSpace(latestDir) ||
+                !string.Equals(latestDir, gameDir, StringComparison.OrdinalIgnoreCase))
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_RescanRequired".GetLocalized());
+                return;
+            }
+            GameServerScheme? latestScheme = App.GetService<GameServerConfigurationService>()
+                .TryDetectCurrentScheme(gameDir);
+            if (latestScheme is null || latestScheme.IsOversea != isOversea)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_RescanRequired".GetLocalized());
+                return;
+            }
+
+            await RunResourceActionAsync("Cutscene_BypassApplying", "Cutscene_BypassFailed",
+                async token =>
+                {
+                    CutscenePersistentBypassReport report = await Task.Run(
+                        () => CutsceneProtectionService.ApplyPersistentBypassAsync(gameDir, isOversea, res,
+                            silence, data, token), token);
+                    if (!_closed)
+                    {
+                        ShowNotice(InfoBarSeverity.Success, string.Format("Cutscene_BypassQuickApplied".GetLocalized(),
+                            report.DeletedFiles.Count, report.PromotedFiles.Count, report.WrittenRevisions.Count));
+                    }
+                });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            DebugLog.Info(nameof(CutsceneResourcesWindow),
+                $"Persistent bypass preparation failed ({ex.GetType().Name}).");
+            if (!_closed)
+                ShowNotice(InfoBarSeverity.Error, "Cutscene_BypassFailed".GetLocalized());
+        }
+        finally
+        {
+            _bypassPromptOpen = false;
+        }
+    }
+
+    private async void OnRestoreBypassBackupClick(object sender, RoutedEventArgs args)
+    {
+        if (_busy || _bypassPromptOpen)
+            return;
+
+        _bypassPromptOpen = true;
+        try
+        {
+            string? gameDir = await GetGameDirectoryAsync();
+            if (_closed)
+                return;
+            if (string.IsNullOrWhiteSpace(gameDir))
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Err_GamePathNotFound".GetLocalized());
+                return;
+            }
+            GameServerScheme? scheme = App.GetService<GameServerConfigurationService>()
+                .TryDetectCurrentScheme(gameDir);
+            if (scheme is null)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "AdvancedServerSwitch_UnknownCurrent".GetLocalized());
+                return;
+            }
+            bool isOversea = scheme.IsOversea;
+            CutscenePersistentStatus status = await Task.Run(
+                () => CutsceneProtectionService.InspectPersistent(gameDir, isOversea));
+            if (_closed)
+                return;
+            if (!status.Exists)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_BypassNoPersistent".GetLocalized());
+                return;
+            }
+            if (!status.HasBackup)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_BypassNoBackup".GetLocalized());
+                return;
+            }
+
+            var dialog = new ContentDialog
+            {
+                Title = "Cutscene_BypassRestoreBtn".GetLocalized(),
+                Content = new TextBlock
+                {
+                    Text = "Cutscene_BypassRestoreConfirm".GetLocalized(),
+                    TextWrapping = TextWrapping.Wrap
+                },
+                PrimaryButtonText = "Cutscene_BypassRestoreBtn".GetLocalized(),
+                CloseButtonText = "CancelBtn".GetLocalized(),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = RootGrid.XamlRoot
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary || _closed)
+                return;
+
+            string? latestDir = await GetGameDirectoryAsync();
+            if (_closed)
+                return;
+            if (string.IsNullOrWhiteSpace(latestDir) ||
+                !string.Equals(latestDir, gameDir, StringComparison.OrdinalIgnoreCase))
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_RescanRequired".GetLocalized());
+                return;
+            }
+            GameServerScheme? latestScheme = App.GetService<GameServerConfigurationService>()
+                .TryDetectCurrentScheme(gameDir);
+            if (latestScheme is null || latestScheme.IsOversea != isOversea)
+            {
+                ShowNotice(InfoBarSeverity.Warning, "Cutscene_RescanRequired".GetLocalized());
+                return;
+            }
+
+            await RunResourceActionAsync("Cutscene_BypassRestoring", "Cutscene_BypassFailed",
+                async token =>
+                {
+                    int restored = await Task.Run(
+                        () => CutsceneProtectionService.RestorePersistentBackupAsync(gameDir, isOversea, token),
+                        token);
+                    if (!_closed)
+                    {
+                        ShowNotice(InfoBarSeverity.Success,
+                            string.Format("Cutscene_BypassRestored".GetLocalized(), restored));
+                    }
+                });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            DebugLog.Info(nameof(CutsceneResourcesWindow),
+                $"Persistent bypass restore preparation failed ({ex.GetType().Name}).");
+            if (!_closed)
+                ShowNotice(InfoBarSeverity.Error, "Cutscene_BypassFailed".GetLocalized());
+        }
+        finally
+        {
+            _bypassPromptOpen = false;
         }
     }
 }

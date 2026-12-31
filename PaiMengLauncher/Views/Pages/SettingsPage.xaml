@@ -663,31 +663,31 @@
                                     <RadioButton Style="{StaticResource RowRadioButtonStyle}"
                                                  Content="{helpers:Loc Key=ThemeLight}"
                                                  GroupName="AppTheme"
-                                                 Command="{x:Bind ViewModel.SwitchThemeCommand}"
-                                                 IsChecked="{x:Bind ViewModel.ElementTheme, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Light}">
-                                        <RadioButton.CommandParameter>
-                                            <ElementTheme>Light</ElementTheme>
-                                        </RadioButton.CommandParameter>
+                                                 Command="{x:Bind ViewModel.SwitchThemePresetCommand}"
+                                                 CommandParameter="Light"
+                                                 IsChecked="{x:Bind ViewModel.SelectedThemePreset, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Light}">
                                     </RadioButton>
                                     <RadioButton Style="{StaticResource RowRadioButtonStyle}"
                                                  Content="{helpers:Loc Key=ThemeDark}"
                                                  GroupName="AppTheme"
-                                                 Command="{x:Bind ViewModel.SwitchThemeCommand}"
-                                                 IsChecked="{x:Bind ViewModel.ElementTheme, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Dark}">
-                                        <RadioButton.CommandParameter>
-                                            <ElementTheme>Dark</ElementTheme>
-                                        </RadioButton.CommandParameter>
+                                                 Command="{x:Bind ViewModel.SwitchThemePresetCommand}"
+                                                 CommandParameter="Dark"
+                                                 IsChecked="{x:Bind ViewModel.SelectedThemePreset, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Dark}">
                                     </RadioButton>
                                     <RadioButton Style="{StaticResource RowRadioButtonStyle}"
                                                  Content="{helpers:Loc Key=ThemeSystem}"
                                                  GroupName="AppTheme"
-                                                 Command="{x:Bind ViewModel.SwitchThemeCommand}"
-                                                 IsChecked="{x:Bind ViewModel.ElementTheme, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Default}">
-                                        <RadioButton.CommandParameter>
-                                            <ElementTheme>Default</ElementTheme>
-                                        </RadioButton.CommandParameter>
+                                                 Command="{x:Bind ViewModel.SwitchThemePresetCommand}"
+                                                 CommandParameter="System"
+                                                 IsChecked="{x:Bind ViewModel.SelectedThemePreset, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=System}">
                                     </RadioButton>
-                                </StackPanel>
+                                    <RadioButton Style="{StaticResource RowRadioButtonStyle}"
+                                                 Content="{helpers:Loc Key=ThemeLiquidGlass}"
+                                                 GroupName="AppTheme"
+                                                 Command="{x:Bind ViewModel.SwitchThemePresetCommand}"
+                                                 CommandParameter="LiquidGlass"
+                                                 IsChecked="{x:Bind ViewModel.SelectedThemePreset, Mode=OneWay, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=LiquidGlass}">
+                                    </RadioButton></StackPanel>
 
                                 <Rectangle Style="{StaticResource RowDividerStyle}" />
 
@@ -1317,6 +1317,46 @@
                                 <ThemeShadow />
                             </Border.Shadow>
                             <StackPanel>
+
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xF8FA;" />
+                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
+                                        <TextBlock Style="{StaticResource RowTitleStyle}"
+                                                   Text="{helpers:Loc Key=EnableAcrylicOverlay}" />
+                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
+                                                   Text="{helpers:Loc Key=AcrylicOverlayNote}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" Style="{StaticResource RowToggleStyle}"
+                                                  AutomationProperties.Name="启用页面亚克力模糊遮罩"
+                                                  IsOn="{x:Bind ViewModel.IsAcrylicOverlayEnabled, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
+
+                                <Grid Style="{StaticResource SettingsRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Style="{StaticResource RowIconStyle}" Glyph="&#xE8A5;" />
+                                    <StackPanel Grid.Column="1" Style="{StaticResource RowTextStyle}">
+                                        <TextBlock Style="{StaticResource RowTitleStyle}"
+                                                   Text="{helpers:Loc Key=ExtendBackgroundToNavPane}" />
+                                        <TextBlock Style="{StaticResource RowCaptionStyle}"
+                                                   Text="{helpers:Loc Key=ExtendBackgroundToNavPaneNote}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" Style="{StaticResource RowToggleStyle}"
+                                                  AutomationProperties.Name="背景延伸至导航栏"
+                                                  IsOn="{x:Bind ViewModel.IsNavPaneBackdropEnabled, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Rectangle Style="{StaticResource RowDividerStyle}" />
 
                                 <Grid Style="{StaticResource SettingsRowStyle}">
                                     <Grid.ColumnDefinitions>
